@@ -4,7 +4,7 @@
 
 | 能力 | 操作性质 | KooCLI 7.2.12 | Python SDK 方法 | 已核验 REST Path | IAM | 结论 |
 |---|---|---|---|---|---|---|
-| DataArts 实例状态总览 | GET | `ListFactoryTaskOverview` ✅ | `list_factory_task_overview` | `/v2/{project_id}/factory/monitor/task-statistics-overview` | workspace 角色 | 可用，`query_days=all` 仅近 7 天 |
+| DataArts 实例状态总览 | GET | `ListFactoryTaskOverview` ✅ | `list_factory_task_overview` | `/v2/{project_id}/factory/monitor/task-statistics-overview` | workspace 角色 | 可用，`query_days=all` 仅近 7 天。返回每条记录含作业名 + 各状态计数，可发现 fail>0 的作业名，消除对 `ListFactoryJobs` 的依赖 |
 | DataArts 作业发现 | GET | `ListFactoryJobs` ❌ 不支持 | `list_factory_jobs` | `/v2/{project_id}/factory/jobs` | workspace 角色 | SDK/API fallback |
 | DataArts 指定作业异常实例 | GET | `ListFactoryJobInstancesByName` ✅ | `list_factory_job_instances_by_name` | `/v2/{project_id}/factory/jobs/{job_name}/instances/detail` | workspace 角色 | 可用，limit≤1000，窗口≤1 个月 |
 | MRS 作业列表 | GET | `ShowJobExeListNew` ✅ | `show_job_exe_list_new` | `/v2/{project_id}/clusters/{cluster_id}/job-executions` | `mrs:cluster:listJobs` | 可用，limit≤100 |

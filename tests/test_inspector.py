@@ -331,22 +331,35 @@ class TestB1TaskOverview(unittest.TestCase):
     @patch("api.dataarts.task_overview.run_koocli")
     def test_overview_extracted(self, mock_run):
         mock_run.return_value = {"task_statistics_overview": [
-            {"fail": 3, "success": 10, "running": 2},
+            {"task_name": "job-a", "fail": 3, "success": 10, "running": 2},
         ]}
         cfg = _dataarts_config()
         execution = []
-        overview, meta = task_overview.call(cfg, "koocli", Credentials("a", "s"), execution)
+        overview, fail_jobs, meta = task_overview.call(cfg, "koocli", Credentials("a", "s"), execution)
         self.assertEqual(overview["fail"], 3)
         self.assertEqual(overview["success"], 10)
+        self.assertEqual(fail_jobs, ["job-a"])
         self.assertTrue(meta.ok)
         self.assertEqual(len(execution), 1)
+
+    @patch("api.dataarts.task_overview.run_koocli")
+    def test_fail_job_names_extracted(self, mock_run):
+        mock_run.return_value = {"task_statistics_overview": [
+            {"task_name": "job-a", "fail": 2},
+            {"task_name": "job-b", "fail": 0, "success": 5},
+            {"task_name": "job-c", "fail": 1},
+        ]}
+        cfg = _dataarts_config()
+        overview, fail_jobs, meta = task_overview.call(cfg, "koocli", Credentials("a", "s"), [])
+        self.assertEqual(fail_jobs, ["job-a", "job-c"])
 
     @patch("api.dataarts.task_overview.run_koocli")
     def test_overview_empty_on_failure(self, mock_run):
         mock_run.side_effect = RuntimeError("boom")
         cfg = _dataarts_config()
-        overview, meta = task_overview.call(cfg, "koocli", Credentials("a", "s"), [])
+        overview, fail_jobs, meta = task_overview.call(cfg, "koocli", Credentials("a", "s"), [])
         self.assertEqual(overview, {})
+        self.assertEqual(fail_jobs, [])
         self.assertTrue(meta.incomplete)
 
     @patch("api.dataarts.task_overview.run_koocli")
@@ -364,6 +377,14 @@ class TestB1TaskOverview(unittest.TestCase):
         task_overview.call(cfg, "koocli", Credentials("a", "s"), [])
         args = mock_run.call_args[0][0]
         self.assertIn("--query_days=all", args)
+
+    @patch("api.dataarts.task_overview.run_koocli")
+    def test_is_own_param_passed(self, mock_run):
+        mock_run.return_value = {"task_statistics_overview": []}
+        cfg = _dataarts_config()
+        task_overview.call(cfg, "koocli", Credentials("a", "s"), [])
+        args = mock_run.call_args[0][0]
+        self.assertIn("--is_own=false", args)
 
 
 class TestB3JobInstances(unittest.TestCase):
@@ -417,8 +438,8 @@ class TestB3JobInstances(unittest.TestCase):
 class TestC1DataArtsInspect(unittest.TestCase):
     @patch("api.dataarts.job_instances.run_koocli")
     @patch("api.dataarts.task_overview.run_koocli")
-    def test_full_loop(self, mock_b1, mock_b3):
-        mock_b1.return_value = {"task_statistics_overview": [{"fail": 2, "success": 5}]}
+    def test_full_loop_with_user_job_names(self, mock_b1, mock_b3):
+        mock_b1.return_value = {"task_statistics_overview": [{"task_name": "job-a", "fail": 2, "success": 5}]}
         mock_b3.return_value = {
             "instances": [
                 {"instance_id": "i1", "start_time": 1000, "end_time": 2000},
@@ -427,8 +448,7 @@ class TestC1DataArtsInspect(unittest.TestCase):
             "total": 2,
         }
         cfg = _dataarts_config(job_names=("job-a",))
-        execution = []
-        result = inspect_dataarts(cfg, "koocli", Credentials("a", "s"), execution)
+        result = inspect_dataarts(cfg, "koocli", Credentials("a", "s"), [])
         self.assertEqual(len(result["anomalies"]), 2)
         self.assertEqual(result["anomalies"][0]["service"], "DataArtsStudio")
         self.assertEqual(result["anomalies"][0]["diagnosis_route"], "D-01")
@@ -438,17 +458,51 @@ class TestC1DataArtsInspect(unittest.TestCase):
 
     @patch("api.dataarts.job_instances.run_koocli")
     @patch("api.dataarts.task_overview.run_koocli")
-    def test_no_job_names_marks_incomplete(self, mock_b1, mock_b3):
+    def test_no_failures_no_b3_call(self, mock_b1, mock_b3):
+        mock_b1.return_value = {"task_statistics_overview": [{"task_name": "job-a", "fail": 0, "success": 5}]}
         cfg = _dataarts_config(job_names=())
         result = inspect_dataarts(cfg, "koocli", Credentials("a", "s"), [])
         self.assertEqual(result["anomalies"], [])
-        self.assertIn("dataarts:ws-1:no_job_names", result["incomplete_sources"])
-        mock_b1.assert_not_called()
+        self.assertEqual(result["incomplete_sources"], [])
+        mock_b3.assert_not_called()
+
+    @patch("api.dataarts.job_instances.run_koocli")
+    @patch("api.dataarts.task_overview.run_koocli")
+    def test_discover_fail_jobs_from_overview(self, mock_b1, mock_b3):
+        mock_b1.return_value = {"task_statistics_overview": [
+            {"task_name": "job-x", "fail": 1},
+            {"task_name": "job-y", "fail": 0, "success": 3},
+        ]}
+        mock_b3.return_value = {"instances": [{"instance_id": "i1", "start_time": 1000, "end_time": 2000}], "total": 1}
+        cfg = _dataarts_config(job_names=())
+        result = inspect_dataarts(cfg, "koocli", Credentials("a", "s"), [])
+        self.assertEqual(len(result["anomalies"]), 1)
+        self.assertEqual(result["anomalies"][0]["job_name"], "job-x")
+        b3_args = mock_b3.call_args_list[0][0][0]
+        self.assertIn("--job_name=job-x", b3_args)
+
+    @patch("api.dataarts.job_instances.run_koocli")
+    @patch("api.dataarts.task_overview.run_koocli")
+    def test_user_job_names_preferred_over_discovered(self, mock_b1, mock_b3):
+        mock_b1.return_value = {"task_statistics_overview": [{"task_name": "job-x", "fail": 1}]}
+        mock_b3.return_value = {"instances": [], "total": 0}
+        cfg = _dataarts_config(job_names=("my-job",))
+        inspect_dataarts(cfg, "koocli", Credentials("a", "s"), [])
+        b3_args = mock_b3.call_args_list[0][0][0]
+        self.assertIn("--job_name=my-job", b3_args)
+
+    @patch("api.dataarts.task_overview.run_koocli")
+    def test_no_job_names_and_overview_fails_raises_config_error(self, mock_b1):
+        mock_b1.side_effect = RuntimeError("boom")
+        cfg = _dataarts_config(job_names=())
+        from inspectors.dataarts import ConfigError
+        with self.assertRaises(ConfigError):
+            inspect_dataarts(cfg, "koocli", Credentials("a", "s"), [])
 
     @patch("api.dataarts.job_instances.run_koocli")
     @patch("api.dataarts.task_overview.run_koocli")
     def test_b3_failure_marks_incomplete(self, mock_b1, mock_b3):
-        mock_b1.return_value = {"task_statistics_overview": []}
+        mock_b1.return_value = {"task_statistics_overview": [{"task_name": "job-a", "fail": 1}]}
         mock_b3.side_effect = RuntimeError("boom")
         cfg = _dataarts_config(job_names=("job-a",))
         result = inspect_dataarts(cfg, "koocli", Credentials("a", "s"), [])
@@ -458,7 +512,7 @@ class TestC1DataArtsInspect(unittest.TestCase):
     @patch("api.dataarts.job_instances.run_koocli")
     @patch("api.dataarts.task_overview.run_koocli")
     def test_anomaly_allowlist_only(self, mock_b1, mock_b3):
-        mock_b1.return_value = {"task_statistics_overview": []}
+        mock_b1.return_value = {"task_statistics_overview": [{"task_name": "job-a", "fail": 1}]}
         mock_b3.return_value = {"instances": [{"instance_id": "i1", "start_time": 1000, "end_time": 2000}], "total": 1}
         cfg = _dataarts_config(job_names=("job-a",))
         result = inspect_dataarts(cfg, "koocli", Credentials("a", "s"), [])

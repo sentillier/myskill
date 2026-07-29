@@ -75,12 +75,16 @@ def main(argv: list[str] | None = None) -> int:
     if config.workspace_id:
         try:
             from inspectors.dataarts import inspect as inspect_dataarts
+            from inspectors.dataarts import ConfigError
             result = inspect_dataarts(config, config.executor, creds, execution)
             anomalies.extend(result.get("anomalies", []))
             incomplete_sources.extend(result.get("incomplete_sources", []))
             overview = result.get("overview")
             if overview:
                 extra_summary["dataarts_task_overview"] = overview
+        except ConfigError as e:
+            print(f"ERROR: {e}", file=sys.stderr)
+            return 2
         except NotImplementedError:
             incomplete_sources.append(f"dataarts:{config.workspace_id}:not_implemented")
             execution.append(ExecutionMeta(operation="inspect_dataarts", incomplete=True))

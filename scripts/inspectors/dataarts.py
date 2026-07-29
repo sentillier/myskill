@@ -1,9 +1,10 @@
 """C1 DataArts 巡检编排。
 
-精简形态（最小可闭环 demo）：
-  B1 ListFactoryTaskOverview → overview 计数
-  B3 ListFactoryJobInstancesByName (×job, status=fail) → 失败实例
-  → D1 anomaly 构造 → 收集 incomplete
+Overview 先行路径：
+  B1 ListFactoryTaskOverview → overview 计数 + 发现失败作业名
+  → 确定作业名清单（用户提供优先，否则用 B1 发现的）
+  → overview.fail==0 → 无失败，不调 B3
+  → 对每个失败作业名调 B3 ListFactoryJobInstancesByName(status=fail) → D1 归一化
 """
 from __future__ import annotations
 
@@ -20,6 +21,10 @@ from api.dataarts import job_instances as B3
 SERVICE = "DataArtsStudio"
 DIAGNOSIS_ROUTE = "D-01"
 STATUS_FAIL = "fail"
+
+
+class ConfigError(Exception):
+    """配置错误，应 exit 2。"""
 
 
 def _instance_times(rec: dict) -> tuple[int | None, int | None]:
@@ -46,20 +51,34 @@ def inspect(
     """C1: DataArts 巡检编排。
 
     返回 {anomalies, incomplete_sources, overview}。
+    raise ConfigError 当作业名空且 overview 不可用。
     """
     incomplete_sources: list[str] = []
     anomalies: list[dict] = []
     overview: dict[str, int] = {}
 
-    if not config.dataarts_job_names:
-        incomplete_sources.append(f"dataarts:{config.workspace_id}:no_job_names")
-        return {"anomalies": anomalies, "incomplete_sources": incomplete_sources, "overview": overview}
-
-    overview, meta = B1.call(config, executor, creds, execution)
+    # 1. 先调 B1 overview
+    overview, discovered_fail_jobs, meta = B1.call(config, executor, creds, execution)
     if meta.incomplete:
         incomplete_sources.append(f"dataarts:{config.workspace_id}:overview_failed")
 
-    for job_name in config.dataarts_job_names:
+    # 2. 确定作业名清单：用户提供优先，否则用 B1 发现的
+    if config.dataarts_job_names:
+        job_names = config.dataarts_job_names
+    elif discovered_fail_jobs:
+        job_names = discovered_fail_jobs
+    else:
+        # 两者都空
+        if meta.incomplete:
+            raise ConfigError(
+                f"dataarts:{config.workspace_id}: no job names and overview unavailable. "
+                "请在配置中提供 dataarts_job_names，或确保 ListFactoryTaskOverview 可用以自动发现失败作业。"
+            )
+        # overview 可用但无失败作业 → 无异常，正常返回
+        return {"anomalies": anomalies, "incomplete_sources": incomplete_sources, "overview": overview}
+
+    # 3. 对每个作业名调 B3 拉明细
+    for job_name in job_names:
         instances, imeta, truncated = B3.call(
             config, executor, creds, execution,
             job_name=job_name, status=STATUS_FAIL,
