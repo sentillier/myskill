@@ -1,10 +1,13 @@
 """C1 DataArts 巡检编排。
 
 Overview 先行路径：
-  B1 ListFactoryTaskOverview → overview 计数 + 发现失败作业名
-  → 确定作业名清单（用户提供优先，否则用 B1 发现的）
-  → overview.fail==0 → 无失败，不调 B3
-  → 对每个失败作业名调 B3 ListFactoryJobInstancesByName(status=fail) → D1 归一化
+  B1 ListFactoryTaskOverview → 实例状态总览计数（fail/success/running 等）
+  → overview.fail==0 → 无失败实例，不调 B3
+  → 否则对用户提供的作业名调 B3 ListFactoryJobInstancesByName(status=fail) → 失败实例
+  → 按 job_name 聚合反推失败作业报告
+
+作业没有"失败"状态，只有实例失败；B1 只给计数不给失败作业名。
+作业名来源：用户提供 dataarts_job_names（B2 ListFactoryJobs 发现待后续扩展）。
 """
 from __future__ import annotations
 
@@ -51,33 +54,31 @@ def inspect(
     """C1: DataArts 巡检编排。
 
     返回 {anomalies, incomplete_sources, overview}。
-    raise ConfigError 当作业名空且 overview 不可用。
+    raise ConfigError 当用户未提供作业名。
     """
     incomplete_sources: list[str] = []
     anomalies: list[dict] = []
     overview: dict[str, int] = {}
 
-    # 1. 先调 B1 overview
-    overview, discovered_fail_jobs, meta = B1.call(config, executor, creds, execution)
+    # 1. 先调 B1 取实例状态总览计数
+    overview, meta = B1.call(config, executor, creds, execution)
     if meta.incomplete:
         incomplete_sources.append(f"dataarts:{config.workspace_id}:overview_failed")
 
-    # 2. 确定作业名清单：用户提供优先，否则用 B1 发现的
-    if config.dataarts_job_names:
-        job_names = config.dataarts_job_names
-    elif discovered_fail_jobs:
-        job_names = discovered_fail_jobs
-    else:
-        # 两者都空
-        if meta.incomplete:
-            raise ConfigError(
-                f"dataarts:{config.workspace_id}: no job names and overview unavailable. "
-                "请在配置中提供 dataarts_job_names，或确保 ListFactoryTaskOverview 可用以自动发现失败作业。"
-            )
-        # overview 可用但无失败作业 → 无异常，正常返回
+    # 2. 作业名清单：仅用户提供（B1 不返回失败作业名）
+    job_names = config.dataarts_job_names
+    if not job_names:
+        raise ConfigError(
+            f"dataarts:{config.workspace_id}: dataarts_job_names is required. "
+            "作业没有失败状态，失败作业须由失败实例反推；请提供作业名清单，"
+            "或后续启用 B2 ListFactoryJobs 作业发现（需 SDK/OpenAPI 通道）。"
+        )
+
+    # 3. fail==0 短路：B1 计数显示无失败实例则不调 B3
+    if overview.get("fail", 0) == 0 and not meta.incomplete:
         return {"anomalies": anomalies, "incomplete_sources": incomplete_sources, "overview": overview}
 
-    # 3. 对每个作业名调 B3 拉明细
+    # 4. 对每个作业名调 B3 拉失败实例，按 job_name 聚合反推失败作业
     for job_name in job_names:
         instances, imeta, truncated = B3.call(
             config, executor, creds, execution,
