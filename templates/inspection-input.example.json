@@ -1,0 +1,12 @@
+{
+  "region": "cn-north-4",
+  "project_id": "<your-project-id>",
+  "workspace_id": "<your-dataarts-workspace-id>",
+  "dataarts_job_names": ["job-a", "job-b"],
+  "start_ms": 1785081600000,
+  "end_ms": 1785168000000,
+  "long_running_ms": 7200000,
+  "max_jobs": 100,
+  "max_records": 500,
+  "executor": "koocli"
+}

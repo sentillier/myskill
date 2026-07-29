@@ -1,0 +1,76 @@
+"""A3 KooCLI 子进程执行 + A4 环境注入。
+
+拼 `hcloud <Service> <Operation> --cli-output=json`，subprocess 跑，解析 JSON。
+AK/SK/token 通过子进程 env 传递，不在命令行暴露。
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+from typing import Any
+
+from .credentials import Credentials, redact
+
+DEFAULT_TIMEOUT = 60
+
+
+def hcloud_environment(creds: Credentials, extra: dict[str, str] | None = None) -> dict[str, str]:
+    """A4: 把 AK/SK/token 映射到子进程 env，继承当前 env。
+
+    profile 来源的凭证不注入 env（KooCLI 自行从 profile 读取），避免覆盖 profile 配置。
+    """
+    env = dict(os.environ)
+    if not creds.source.startswith("profile:"):
+        env["HUAWEICLOUD_SDK_AK"] = creds.ak
+        env["HUAWEICLOUD_SDK_SK"] = creds.sk
+        if creds.token:
+            env["HUAWEICLOUD_SDK_SECURITY_TOKEN"] = creds.token
+    if extra:
+        env.update(extra)
+    return env
+
+
+def _profile_arg(creds: Credentials) -> list[str]:
+    """若凭证来自 profile，返回 --cli-profile=<name> 参数。"""
+    if creds.source.startswith("profile:"):
+        return [f"--cli-profile={creds.source.split(':', 1)[1]}"]
+    return []
+
+
+def run_koocli(
+    args: list[str],
+    creds: Credentials,
+    timeout: int = DEFAULT_TIMEOUT,
+    region: str | None = None,
+) -> dict[str, Any]:
+    """A3: 执行 hcloud 子进程，返回解析后的 JSON dict。
+
+    raises RuntimeError(redacted) on 非零退出/超时/JSON 解析失败。
+    """
+    cmd = ["hcloud"] + list(args) + ["--cli-output=json"]
+    cmd += _profile_arg(creds)
+    if region:
+        cmd += [f"--cli-region={region}"]
+    env = hcloud_environment(creds)
+    try:
+        proc = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            env=env,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as e:
+        raise RuntimeError(f"KooCLI timeout after {timeout}s: {redact(str(e), creds)}")
+    if proc.returncode != 0:
+        raise RuntimeError(
+            f"KooCLI exit {proc.returncode}: {redact(proc.stderr or proc.stdout, creds)}"
+        )
+    try:
+        return json.loads(proc.stdout)
+    except json.JSONDecodeError as e:
+        raise RuntimeError(
+            f"KooCLI JSON parse failed: {redact(str(e), creds)}; head={redact(proc.stdout[:200], creds)}"
+        )

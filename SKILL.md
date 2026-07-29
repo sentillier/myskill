@@ -1,0 +1,92 @@
+---
+name: huawei-cloud-bigdata-failed-job-inspection
+description: >-
+  Read-only I-01 inspection of failed, abnormal, and long-running Huawei Cloud
+  DataArts, MRS, and CDM jobs. Use whenever the user requests
+  failed-job inspection or job health checks. Triggers include: 巡检失败作业,
+  今天有哪些任务失败, 全域失败作业巡检, 大数据作业日报, DataArts巡检, MRS作业巡检.
+---
+
+# I-01 全域失败作业巡检
+
+## Overview
+
+在指定时间窗口内，跨 DataArts Studio 数据开发、MRS、CDM 三个服务发现失败、异常、取消、长期运行、长期等待的作业，归一化为统一异常清单，并给出向诊断场景（D-01 / D-04 / D-06）的路由建议。**不执行任何重跑、停止、取消、强制成功或资源变更。**
+
+## Scope and Non-goals
+
+**做：** 发现 + 归一化 + 路由建议。
+
+**不做：** 基线 SLA 判定（I-02）、根因诊断（D 系列）、恢复（R 系列）、任何写操作。
+
+**读写边界：R0（纯只读）**。所有云操作必须为 GET；禁止 Retry / Stop / Cancel / Start / Create / Update / Delete / force-success / supplement-data。
+
+## Prerequisites
+
+- KooCLI 7.2.12+ 已安装并可用 `hcloud`。
+- AK/SK（或临时凭证 + Security Token）已配置为环境变量。
+- 目标服务 IAM 只读权限：DataArts workspace 只读角色 / MRS `mrs:cluster:listJobs` / CDM `CDM ReadOnlyAccess`。
+- `workspace_id`（DataArts）必须由用户提供，不得从 `ListWorkspaces` 推导。
+
+## Execution Method / Tool Selection
+
+每操作独立按 `KooCLI → Python SDK → 签名 REST API` 顺序尝试，单通道异常不影响其他通道。选中通道在整个分页周期内保持一致。`--plan` 模式不调云。
+
+## Workflow
+
+1. **凭证门**：`check_credentials.py`，缺失即 exit 2。
+2. **参数确认**：region、project_id、workspace_id、cluster_ids、时间窗口、长运行阈值、结果上限。
+3. **配置 JSON**：不含凭证，仅含巡检范围与阈值。
+4. **执行**：按服务串行巡检（DataArts → MRS → CDM），每操作独立 fallback。
+5. **覆盖校验**：`coverage.complete` 为 false 时不得声称全域结果。
+6. **摘要**：总量、服务/状态分布、Top 异常、首末时间、执行器、诊断路由。
+7. **路由**：仅建议 D-01 / D-04 / D-06，不执行。
+
+## Parameter Confirmation
+
+| 参数 | 必填 | 来源 | 约束 |
+|---|---|---|---|
+| `region` | 是 | 用户 | 华为云区域 ID |
+| `project_id` | 是 | 用户 | 非空 |
+| `workspace_id` | DataArts 必填 | 用户 | 不得从 `ListWorkspaces` 推导 |
+| `dataarts_job_names` | 否 | 用户 | 空则通过 `ListFactoryJobs` 发现 |
+| `mrs_cluster_ids` | MRS 必填 | 用户 | 一个或多个 |
+| `cdm_cluster_ids` | CDM 必填 | 用户 | 一个或多个 |
+| `start_ms` / `end_ms` | 是 | 用户 | 毫秒时间戳；窗口 ≤ 31 天 |
+| `long_running_ms` | 否 | 用户 | 默认 7,200,000 |
+| `max_jobs` | 否 | 用户 | 默认 100；1–1000 |
+| `max_records` | 否 | 用户 | 默认 500；1–5000 |
+
+## Output Format
+
+JSON 报告（schema 见 `references/output-format.md`）+ 可选 Markdown 摘要。`anomalies` 仅含归一化安全字段，排除 AK/SK、MRS `arguments`/`properties`、CDM 连接器配置、原始 payload。
+
+退出码：`0` = 完整覆盖，`2` = 凭证/配置错误，`3` = 覆盖不完整但已产出报告。
+
+## Verification Method
+
+见 `references/verification-method.md`（6 步实机验证）。
+
+## Error Handling
+
+- 凭证缺失/不完整 → exit 2。
+- 配置非法（缺 cluster_id、时间窗 > 31 天等）→ exit 2。
+- 任一操作三通道全失败 → 标记 incomplete 源，继续其他源，最终 exit 3。
+- 403 → 标记 incomplete 源，不自动请求更大权限。
+- 截断（total > 已取）→ 标记 truncated，`coverage.complete=false`，exit 3。
+- 所有错误信息经 `redact()` 脱敏。
+
+## References
+
+- [接口研究矩阵](references/api-operation-matrix.md)
+- [已核验 API Path](references/api-paths.md)
+- [凭证配置](references/credential-configuration.md)
+- [输入参数格式](references/parameter-format.md)
+- [输出格式](references/output-format.md)
+- [IAM 最小权限](references/iam-policies.md)
+- [验证方法](references/verification-method.md)
+
+## Notes
+
+- 本目录为最小可闭环 demo 基础框架。DataArts Studio 业务原子为下一步实现。
+- 基础设施层（`scripts/common/`）已就绪，可被三个服务域复用。
