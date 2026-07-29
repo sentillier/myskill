@@ -17,9 +17,17 @@ from common.fields import value
 SERVICE = "DataArtsStudio"
 OPERATION = "ListFactoryTaskOverview"
 
+# 归一化键 → API 响应字段名候选（扁平 *_count 形式 + 嵌套短名形式）
 OVERVIEW_FIELDS = (
-    "fail", "success", "running", "waiting", "pause",
-    "manual_stop", "skip_by_depend", "freeze", "running_exception",
+    ("fail", ("fail_count", "fail")),
+    ("success", ("success_count", "success")),
+    ("running", ("running_count", "running")),
+    ("waiting", ("waiting_count", "waiting")),
+    ("pause", ("pause_count", "pause")),
+    ("manual_stop", ("manual_stop_count", "manual_stop")),
+    ("skip_by_depend", ("skip_count", "skip_by_depend", "skip")),
+    ("freeze", ("freeze_count", "freeze")),
+    ("running_exception", ("running_exception_count", "running_exception")),
 )
 
 QUERY_DAYS_THRESHOLD_MS = 24 * 3600 * 1000
@@ -40,19 +48,25 @@ def _koocli_fn(config: Config, creds: Credentials) -> Any:
 
 
 def _extract_overview(raw: Any) -> dict[str, int]:
-    """从原始响应提取安全状态计数字段，聚合为总览。不提取作业名。"""
+    """从原始响应提取安全状态计数字段，聚合为总览。不提取作业名。
+
+    API 实际返回顶层扁平 *_count 形式（fail_count/success_count/...）；
+    兼容嵌套 task_statistics_overview/list/data + 短名形式。
+    """
     data = raw if isinstance(raw, dict) else {}
     items = data.get("task_statistics_overview") or data.get("list") or data.get("data") or []
     if isinstance(items, dict):
         items = [items]
+    if not items:
+        items = [data]
     overview: dict[str, int] = {}
     for item in items:
         if not isinstance(item, dict):
             continue
-        for f in OVERVIEW_FIELDS:
-            v = value(item, f, f.replace("_", "-"), default=0)
+        for key, candidates in OVERVIEW_FIELDS:
+            v = value(item, *candidates, default=0)
             if v:
-                overview[f] = int(v) + overview.get(f, 0)
+                overview[key] = int(v) + overview.get(key, 0)
     return overview
 
 
