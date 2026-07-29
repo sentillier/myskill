@@ -2,11 +2,12 @@
 
 Overview 先行路径：
   B1 ListFactoryTaskOverview → 实例状态总览计数（fail/success/running 等）
-  → overview.fail==0 → 无失败实例，不调 B3
-  → 否则对用户提供的作业名调 B3 ListFactoryJobInstancesByName(status=fail) → 失败实例
-  → 按 job_name 聚合反推失败作业报告
+  → overview.fail==0 → 无失败实例，不调 B3，覆盖完整
+  → 有作业名：对每个作业名调 B3 ListFactoryJobInstancesByName(status=fail) → 失败实例 → 按 job_name 聚合反推失败作业报告
+  → 无作业名且 fail>0：无法反推具体作业，标 fail_without_job_names，覆盖不完整
 
 作业没有"失败"状态，只有实例失败；B1 只给计数不给失败作业名。
+B1 总览本身是有价值的巡检产出，不依赖 job_name。
 作业名来源：用户提供 dataarts_job_names（B2 ListFactoryJobs 发现待后续扩展）。
 """
 from __future__ import annotations
@@ -54,7 +55,7 @@ def inspect(
     """C1: DataArts 巡检编排。
 
     返回 {anomalies, incomplete_sources, overview}。
-    raise ConfigError 当用户未提供作业名。
+    无作业名时不 raise：fail==0 覆盖完整，fail>0 标 fail_without_job_names 覆盖不完整。
     """
     incomplete_sources: list[str] = []
     anomalies: list[dict] = []
@@ -65,17 +66,14 @@ def inspect(
     if meta.incomplete:
         incomplete_sources.append(f"dataarts:{config.workspace_id}:overview_failed")
 
-    # 2. 作业名清单：仅用户提供（B1 不返回失败作业名）
+    # 2. fail==0 短路：B1 计数显示无失败实例则不调 B3，覆盖完整
+    if overview.get("fail", 0) == 0 and not meta.incomplete:
+        return {"anomalies": anomalies, "incomplete_sources": incomplete_sources, "overview": overview}
+
+    # 3. 有失败实例但无作业名：无法反推具体作业，标覆盖不完整
     job_names = config.dataarts_job_names
     if not job_names:
-        raise ConfigError(
-            f"dataarts:{config.workspace_id}: dataarts_job_names is required. "
-            "作业没有失败状态，失败作业须由失败实例反推；请提供作业名清单，"
-            "或后续启用 B2 ListFactoryJobs 作业发现（需 SDK/OpenAPI 通道）。"
-        )
-
-    # 3. fail==0 短路：B1 计数显示无失败实例则不调 B3
-    if overview.get("fail", 0) == 0 and not meta.incomplete:
+        incomplete_sources.append(f"dataarts:{config.workspace_id}:fail_without_job_names")
         return {"anomalies": anomalies, "incomplete_sources": incomplete_sources, "overview": overview}
 
     # 4. 对每个作业名调 B3 拉失败实例，按 job_name 聚合反推失败作业

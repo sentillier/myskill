@@ -464,12 +464,22 @@ class TestC1DataArtsInspect(unittest.TestCase):
         self.assertIn("--job_name=my-job", b3_args)
 
     @patch("api.dataarts.task_overview.run_koocli")
-    def test_no_job_names_raises_config_error(self, mock_b1):
-        mock_b1.return_value = {"task_statistics_overview": [{"fail": 1}]}
+    def test_no_job_names_fail_zero_complete(self, mock_b1):
+        mock_b1.return_value = {"task_statistics_overview": [{"fail": 0, "success": 5}]}
         cfg = _dataarts_config(job_names=())
-        from inspectors.dataarts import ConfigError
-        with self.assertRaises(ConfigError):
-            inspect_dataarts(cfg, "koocli", Credentials("a", "s"), [])
+        result = inspect_dataarts(cfg, "koocli", Credentials("a", "s"), [])
+        self.assertEqual(result["anomalies"], [])
+        self.assertEqual(result["incomplete_sources"], [])
+        self.assertEqual(result["overview"]["success"], 5)
+
+    @patch("api.dataarts.task_overview.run_koocli")
+    def test_no_job_names_fail_positive_marks_incomplete(self, mock_b1):
+        mock_b1.return_value = {"task_statistics_overview": [{"fail": 3}]}
+        cfg = _dataarts_config(job_names=())
+        result = inspect_dataarts(cfg, "koocli", Credentials("a", "s"), [])
+        self.assertEqual(result["anomalies"], [])
+        self.assertIn("dataarts:ws-1:fail_without_job_names", result["incomplete_sources"])
+        self.assertEqual(result["overview"]["fail"], 3)
 
     @patch("api.dataarts.job_instances.run_koocli")
     @patch("api.dataarts.task_overview.run_koocli")
