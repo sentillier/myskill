@@ -15,13 +15,14 @@ from .credentials import Credentials, redact
 DEFAULT_TIMEOUT = 60
 
 
-def hcloud_environment(creds: Credentials, extra: dict[str, str] | None = None) -> dict[str, str]:
+def hcloud_environment(creds: Credentials | None, extra: dict[str, str] | None = None) -> dict[str, str]:
     """A4: 把 AK/SK/token 映射到子进程 env，继承当前 env。
 
-    profile 来源的凭证不注入 env（KooCLI 自行从 profile 读取），避免覆盖 profile 配置。
+    profile 来源或 creds 为 None 时不注入 env（KooCLI 自行从 profile 读取），
+    避免覆盖 profile 配置。
     """
     env = dict(os.environ)
-    if not creds.source.startswith("profile:"):
+    if creds is not None and not creds.source.startswith("profile:"):
         env["HUAWEICLOUD_SDK_AK"] = creds.ak
         env["HUAWEICLOUD_SDK_SK"] = creds.sk
         if creds.token:
@@ -31,16 +32,16 @@ def hcloud_environment(creds: Credentials, extra: dict[str, str] | None = None) 
     return env
 
 
-def _profile_arg(creds: Credentials) -> list[str]:
+def _profile_arg(creds: Credentials | None) -> list[str]:
     """若凭证来自 profile，返回 --cli-profile=<name> 参数。"""
-    if creds.source.startswith("profile:"):
+    if creds is not None and creds.source.startswith("profile:"):
         return [f"--cli-profile={creds.source.split(':', 1)[1]}"]
     return []
 
 
 def run_koocli(
     args: list[str],
-    creds: Credentials,
+    creds: Credentials | None,
     timeout: int = DEFAULT_TIMEOUT,
     region: str | None = None,
 ) -> dict[str, Any]:

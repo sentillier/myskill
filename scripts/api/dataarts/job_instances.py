@@ -59,6 +59,7 @@ def call(
     min_plan_time: int | None = None,
     max_plan_time: int | None = None,
     limit: int = INSTANCE_LIMIT,
+    available_channels: set[str] | None = None,
 ) -> tuple[list[dict], ExecutionMeta, bool]:
     """B3: 取指定作业指定状态的实例。
 
@@ -70,6 +71,7 @@ def call(
     payload, meta = execute_with_fallback(
         f"{OPERATION}:{job_name}:{status}", executor, creds,
         koocli_fn=lambda: _koocli_fn(config, creds, job_name, status, spt, ept, limit),
+        available_channels=available_channels,
     )
     execution.append(meta)
     if not payload:

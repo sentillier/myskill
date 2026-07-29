@@ -13,7 +13,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from common.credentials import resolve_credentials
+from common.credentials import resolve_credentials, CredentialConfigError
 from common.config import load_config
 from common.fallback import ExecutionMeta
 from report import build_report, plan_document
@@ -57,8 +57,8 @@ def main(argv: list[str] | None = None) -> int:
         _emit(report, args.output)
         return 0
 
-    creds, cred_source = resolve_credentials(profile=args.profile)
-    if creds is None or not creds.complete:
+    creds, cred_source, channels = resolve_credentials(profile=args.profile)
+    if not channels:
         print("ERROR: credentials not found (env or profile)", file=sys.stderr)
         print("方式一（环境变量）：HUAWEICLOUD_SDK_AK/SK 等任一对", file=sys.stderr)
         print("方式二（KooCLI profile）：", file=sys.stderr)
@@ -76,12 +76,18 @@ def main(argv: list[str] | None = None) -> int:
         try:
             from inspectors.dataarts import inspect as inspect_dataarts
             from inspectors.dataarts import ConfigError
-            result = inspect_dataarts(config, config.executor, creds, execution)
+            result = inspect_dataarts(
+                config, config.executor, creds, execution,
+                available_channels=channels,
+            )
             anomalies.extend(result.get("anomalies", []))
             incomplete_sources.extend(result.get("incomplete_sources", []))
             overview = result.get("overview")
             if overview:
                 extra_summary["dataarts_task_overview"] = overview
+        except CredentialConfigError as e:
+            print(f"ERROR: {e}", file=sys.stderr)
+            return 2
         except ConfigError as e:
             print(f"ERROR: {e}", file=sys.stderr)
             return 2

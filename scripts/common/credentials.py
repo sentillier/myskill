@@ -1,7 +1,8 @@
-"""A1 环境变量凭证加载 + A2 凭证脱敏 + G1/G2/G3 KooCLI profile 凭证。
+"""A1 环境变量凭证加载 + A2 凭证脱敏 + G2/G3 KooCLI profile 存在性检测 + 统一入口。
 
 5 对变量名兼容，第一对完整者胜出。AK/SK 仅从环境读取，不进 argv/配置/日志/报告。
-G1/G2/G3: KooCLI profile 凭证加载、存在性检测、统一入口（profile 优先，env 回退）。
+KooCLI profile JSON 对密钥做掩码，不是 AK/SK 的合法来源；profile 仅作存在性检测，
+存在则 KooCLI 通道可用（hcloud 自行从 profile 读取），SDK/REST 通道需要 env 真实 AK/SK。
 """
 from __future__ import annotations
 
@@ -27,6 +28,16 @@ TOKEN_NAMES = [
 
 DEFAULT_PROFILE = "default"
 PROFILE_TIMEOUT = 10
+
+ALL_CHANNELS = {"koocli", "sdk", "api"}
+KOOCLI_ONLY = {"koocli"}
+
+# KooCLI configure show JSON 中 AK 可能的字段名（掩码值也算"已配置"）
+_PROFILE_AK_FIELDS = ("access-key", "accessKeyId", "access_key", "ak", "AK")
+
+
+class CredentialConfigError(Exception):
+    """凭证/通道配置错误，应 exit 2。"""
 
 
 @dataclass(frozen=True)
@@ -58,10 +69,20 @@ def load_credentials(env: dict[str, str] | None = None) -> Credentials | None:
     return None
 
 
-def profile_exists(profile: str = DEFAULT_PROFILE) -> bool:
-    """G2: 判断 KooCLI profile 是否已配置。
+def _profile_has_ak(data: dict) -> bool:
+    """KooCLI profile JSON 中 AK 字段是否非空（掩码值也算已配置）。"""
+    for field in _PROFILE_AK_FIELDS:
+        v = data.get(field)
+        if v and str(v).strip():
+            return True
+    return False
 
-    `hcloud configure show --cli-profile=<name>` 非零退出或无 AK 视为不存在。
+
+def profile_exists(profile: str = DEFAULT_PROFILE) -> bool:
+    """G2: 判断 KooCLI profile 是否已配置（纯存在性检查，不取值）。
+
+    `hcloud configure show --cli-profile=<name> --cli-output=json` 非零退出/超时/
+    JSON 解析失败/AK 字段空 → False。AK 字段非空（掩码也算）→ True。
     不抛异常——这是探测函数。
     """
     try:
@@ -77,72 +98,28 @@ def profile_exists(profile: str = DEFAULT_PROFILE) -> bool:
         data = json.loads(proc.stdout)
     except json.JSONDecodeError:
         return False
-    ak = _extract_profile_ak(data)
-    return bool(ak)
-
-
-def load_profile_credentials(profile: str = DEFAULT_PROFILE) -> Credentials | None:
-    """G1: 从 KooCLI profile 读 AK/SK + token。
-
-    `hcloud configure show --cli-profile=<name> --cli-output=json` 返回配置 JSON。
-    raises RuntimeError(redacted) on 非零退出/超时/JSON 解析失败。
-    """
-    try:
-        proc = subprocess.run(
-            ["hcloud", "configure", "show", f"--cli-profile={profile}", "--cli-output=json"],
-            capture_output=True, text=True, timeout=PROFILE_TIMEOUT, check=False,
-        )
-    except subprocess.TimeoutExpired as e:
-        raise RuntimeError(f"KooCLI configure timeout after {PROFILE_TIMEOUT}s: {redact(str(e))}")
-    except FileNotFoundError as e:
-        raise RuntimeError(f"hcloud not found: {redact(str(e))}")
-    if proc.returncode != 0:
-        raise RuntimeError(f"KooCLI configure exit {proc.returncode}: {redact(proc.stderr or proc.stdout)}")
-    try:
-        data = json.loads(proc.stdout)
-    except json.JSONDecodeError as e:
-        raise RuntimeError(f"KooCLI configure JSON parse failed: {redact(str(e))}; head={redact(proc.stdout[:200])}")
-    ak = _extract_profile_ak(data)
-    sk = _extract_profile_sk(data)
-    token = _extract_profile_token(data)
-    if not ak or not sk:
-        return None
-    return Credentials(ak=ak, sk=sk, token=token or None, source=f"profile:{profile}")
-
-
-def _extract_profile_ak(data: dict) -> str:
-    return str(data.get("access-key") or data.get("ak") or data.get("AK") or "").strip()
-
-
-def _extract_profile_sk(data: dict) -> str:
-    return str(data.get("secret-key") or data.get("sk") or data.get("SK") or "").strip()
-
-
-def _extract_profile_token(data: dict) -> str:
-    return str(data.get("security-token") or data.get("token") or "").strip()
+    return _profile_has_ak(data)
 
 
 def resolve_credentials(
     profile: str | None = None,
     env: dict[str, str] | None = None,
     prefer_profile: bool = True,
-) -> tuple[Credentials | None, str]:
-    """G3: 凭证统一入口。profile 优先（prefer_profile=True），env 回退。
+) -> tuple[Credentials | None, str, set[str]]:
+    """G3: 凭证统一入口。返回 (credentials, source_label, available_channels)。
 
-    返回 (credentials, source_label)。都失败返回 (None, "missing")。
-    profile 探测失败不抛异常，静默回退到 env。
+    - env AK/SK 完整 → (Credentials, "env", {"koocli","sdk","api"})。三通道全可用。
+    - 仅 profile 存在、无 env AK/SK → (None, "profile:<name>", {"koocli"})。
+      不构造伪 Credentials；KooCLI 通道由 hcloud 自行读 profile，SDK/REST 不可用。
+    - 都没有 → (None, "missing", set())。
+    env 完整时 env 胜出（env 提供真实可签名密钥）。
     """
-    if prefer_profile and profile:
-        try:
-            creds = load_profile_credentials(profile)
-            if creds and creds.complete:
-                return creds, f"profile:{profile}"
-        except RuntimeError:
-            pass
     creds = load_credentials(env)
     if creds and creds.complete:
-        return creds, "env"
-    return None, "missing"
+        return creds, "env", set(ALL_CHANNELS)
+    if prefer_profile and profile and profile_exists(profile):
+        return None, f"profile:{profile}", set(KOOCLI_ONLY)
+    return None, "missing", set()
 
 
 _REDACT_MARKERS = ["AK", "SK", "TOKEN", "SECRET", "PASSWORD", "access", "secret", "token"]

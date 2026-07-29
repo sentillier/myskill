@@ -61,11 +61,13 @@ def call(
     executor: str,
     creds: Credentials,
     execution: list[ExecutionMeta],
+    available_channels: set[str] | None = None,
 ) -> tuple[dict[str, int], ExecutionMeta]:
     """B1: 取实例状态总览计数。返回 (overview, meta)。不返回失败作业名。"""
     payload, meta = execute_with_fallback(
         OPERATION, executor, creds,
         koocli_fn=lambda: _koocli_fn(config, creds),
+        available_channels=available_channels,
     )
     execution.append(meta)
     if not payload:

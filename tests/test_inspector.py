@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 from common.credentials import (
     load_credentials, redact, Credentials,
-    load_profile_credentials, profile_exists, resolve_credentials,
+    profile_exists, resolve_credentials, CredentialConfigError,
 )
 from common.config import validate_config, load_config
 from common.fallback import execute_with_fallback, ExecutionMeta
@@ -68,40 +68,13 @@ def _fake_proc(stdout="", returncode=0, stderr=""):
 
 
 class TestProfileCredentials(unittest.TestCase):
-    """G1/G2/G3: KooCLI profile 凭证加载、存在性检测、统一入口。"""
+    """G2: KooCLI profile 存在性检测。"""
 
     @patch("common.credentials.subprocess.run")
-    def test_g1_load_profile_success(self, mock_run):
+    def test_g2_profile_exists_true_with_masked_ak(self, mock_run):
         mock_run.return_value = _fake_proc(
-            stdout='{"access-key":"AKPROF","secret-key":"SKPROF","security-token":"TOK"}'
+            stdout='{"accessKeyId":"HPU****1JM","secretAccessKey":"****"}'
         )
-        c = load_profile_credentials("default")
-        self.assertEqual(c.ak, "AKPROF")
-        self.assertEqual(c.sk, "SKPROF")
-        self.assertEqual(c.token, "TOK")
-        self.assertEqual(c.source, "profile:default")
-
-    @patch("common.credentials.subprocess.run")
-    def test_g1_load_profile_missing_ak_returns_none(self, mock_run):
-        mock_run.return_value = _fake_proc(stdout='{"access-key":"","secret-key":"sk"}')
-        self.assertIsNone(load_profile_credentials("default"))
-
-    @patch("common.credentials.subprocess.run")
-    def test_g1_load_profile_nonzero_raises(self, mock_run):
-        mock_run.return_value = _fake_proc(returncode=1, stderr="profile not found")
-        with self.assertRaises(RuntimeError):
-            load_profile_credentials("nope")
-
-    @patch("common.credentials.subprocess.run")
-    def test_g1_load_profile_timeout_raises(self, mock_run):
-        import subprocess
-        mock_run.side_effect = subprocess.TimeoutExpired(cmd="hcloud", timeout=10)
-        with self.assertRaises(RuntimeError):
-            load_profile_credentials("slow")
-
-    @patch("common.credentials.subprocess.run")
-    def test_g2_profile_exists_true(self, mock_run):
-        mock_run.return_value = _fake_proc(stdout='{"access-key":"AK","secret-key":"SK"}')
         self.assertTrue(profile_exists("default"))
 
     @patch("common.credentials.subprocess.run")
@@ -122,57 +95,53 @@ class TestProfileCredentials(unittest.TestCase):
 
 
 class TestResolveCredentials(unittest.TestCase):
-    """G3: 统一入口 profile 优先，env 回退。"""
+    """G3: 统一入口 env 优先，profile-only 走 koocli 通道。"""
 
-    @patch("common.credentials.subprocess.run")
-    def test_profile_preferred_over_env(self, mock_run):
-        mock_run.return_value = _fake_proc(
-            stdout='{"access-key":"AKPROF","secret-key":"SKPROF"}'
-        )
+    @patch("common.credentials.profile_exists", return_value=True)
+    def test_env_wins_with_all_channels(self, _mock):
         env = {"HUAWEICLOUD_SDK_AK": "AKENV", "HUAWEICLOUD_SDK_SK": "SKENV"}
-        creds, source = resolve_credentials(profile="default", env=env)
-        self.assertEqual(creds.ak, "AKPROF")
+        creds, source, channels = resolve_credentials(profile="default", env=env)
+        self.assertEqual(creds.ak, "AKENV")
+        self.assertEqual(source, "env")
+        self.assertEqual(channels, {"koocli", "sdk", "api"})
+
+    @patch("common.credentials.profile_exists", return_value=False)
+    def test_fallback_to_env_when_profile_absent(self, _mock):
+        env = {"HUAWEICLOUD_SDK_AK": "AKENV", "HUAWEICLOUD_SDK_SK": "SKENV"}
+        creds, source, channels = resolve_credentials(profile="default", env=env)
+        self.assertEqual(creds.ak, "AKENV")
+        self.assertEqual(source, "env")
+        self.assertEqual(channels, {"koocli", "sdk", "api"})
+
+    @patch("common.credentials.profile_exists", return_value=True)
+    def test_profile_only_koocli_channel(self, _mock):
+        creds, source, channels = resolve_credentials(profile="default", env={})
+        self.assertIsNone(creds)
         self.assertEqual(source, "profile:default")
+        self.assertEqual(channels, {"koocli"})
 
-    @patch("common.credentials.subprocess.run")
-    def test_fallback_to_env_when_profile_fails(self, mock_run):
-        mock_run.return_value = _fake_proc(returncode=1, stderr="nope")
-        env = {"HUAWEICLOUD_SDK_AK": "AKENV", "HUAWEICLOUD_SDK_SK": "SKENV"}
-        creds, source = resolve_credentials(profile="default", env=env)
-        self.assertEqual(creds.ak, "AKENV")
-        self.assertEqual(source, "env")
-
-    @patch("common.credentials.subprocess.run")
-    def test_fallback_to_env_when_profile_has_no_ak(self, mock_run):
-        mock_run.return_value = _fake_proc(stdout='{"access-key":"","secret-key":""}')
-        env = {"HUAWEICLOUD_SDK_AK": "AKENV", "HUAWEICLOUD_SDK_SK": "SKENV"}
-        creds, source = resolve_credentials(profile="default", env=env)
-        self.assertEqual(creds.ak, "AKENV")
-        self.assertEqual(source, "env")
+    @patch("common.credentials.profile_exists", return_value=False)
+    def test_missing_no_channels(self, _mock):
+        creds, source, channels = resolve_credentials(profile="default", env={})
+        self.assertIsNone(creds)
+        self.assertEqual(source, "missing")
+        self.assertEqual(channels, set())
 
     def test_env_only_when_no_profile(self):
         env = {"HUAWEICLOUD_SDK_AK": "AKENV", "HUAWEICLOUD_SDK_SK": "SKENV"}
-        creds, source = resolve_credentials(profile=None, env=env)
+        creds, source, channels = resolve_credentials(profile=None, env=env)
         self.assertEqual(creds.ak, "AKENV")
         self.assertEqual(source, "env")
+        self.assertEqual(channels, {"koocli", "sdk", "api"})
 
-    @patch("common.credentials.subprocess.run")
-    def test_missing_when_both_fail(self, mock_run):
-        mock_run.return_value = _fake_proc(returncode=1, stderr="nope")
-        creds, source = resolve_credentials(profile="default", env={})
-        self.assertIsNone(creds)
-        self.assertEqual(source, "missing")
-
-    @patch("common.credentials.subprocess.run")
-    def test_prefer_profile_false_skips_profile(self, mock_run):
-        mock_run.return_value = _fake_proc(
-            stdout='{"access-key":"AKPROF","secret-key":"SKPROF"}'
-        )
+    @patch("common.credentials.profile_exists", return_value=True)
+    def test_prefer_profile_false_skips_profile(self, mock_pe):
         env = {"HUAWEICLOUD_SDK_AK": "AKENV", "HUAWEICLOUD_SDK_SK": "SKENV"}
-        creds, source = resolve_credentials(profile="default", env=env, prefer_profile=False)
+        creds, source, channels = resolve_credentials(profile="default", env=env, prefer_profile=False)
         self.assertEqual(creds.ak, "AKENV")
         self.assertEqual(source, "env")
-        mock_run.assert_not_called()
+        self.assertEqual(channels, {"koocli", "sdk", "api"})
+        mock_pe.assert_not_called()
 
 
 class TestConfig(unittest.TestCase):
@@ -210,10 +179,13 @@ class TestConfig(unittest.TestCase):
 
 
 class TestFallback(unittest.TestCase):
+    _ALL = {"koocli", "sdk", "api"}
+
     def test_auto_koocli_first_success(self):
         payload, meta = execute_with_fallback(
             "op", "auto", Credentials("a", "s"),
             koocli_fn=lambda: {"ok": True},
+            available_channels=self._ALL,
         )
         self.assertEqual(payload, {"ok": True})
         self.assertTrue(meta.ok)
@@ -224,6 +196,7 @@ class TestFallback(unittest.TestCase):
         payload, meta = execute_with_fallback(
             "op", "auto", Credentials("a", "s"),
             koocli_fn=boom, sdk_fn=lambda: {"ok": True},
+            available_channels=self._ALL,
         )
         self.assertTrue(meta.ok)
         self.assertEqual(meta.channel, "sdk")
@@ -233,6 +206,7 @@ class TestFallback(unittest.TestCase):
         payload, meta = execute_with_fallback(
             "op", "auto", Credentials("a", "s"),
             koocli_fn=boom, sdk_fn=boom, api_fn=boom,
+            available_channels=self._ALL,
         )
         self.assertIsNone(payload)
         self.assertTrue(meta.incomplete)
@@ -242,9 +216,44 @@ class TestFallback(unittest.TestCase):
         payload, meta = execute_with_fallback(
             "op", "koocli", Credentials("a", "s"),
             koocli_fn=lambda: 1, sdk_fn=lambda: 2,
+            available_channels=self._ALL,
         )
         self.assertEqual(payload, 1)
         self.assertEqual(meta.channel, "koocli")
+
+    def test_sdk_channel_unavailable_raises(self):
+        with self.assertRaises(CredentialConfigError):
+            execute_with_fallback(
+                "op", "sdk", Credentials("a", "s"),
+                sdk_fn=lambda: 1,
+                available_channels={"koocli"},
+            )
+
+    def test_auto_skips_unavailable_channels(self):
+        payload, meta = execute_with_fallback(
+            "op", "auto", Credentials("a", "s"),
+            koocli_fn=lambda: {"ok": True}, sdk_fn=lambda: {"no": True},
+            available_channels={"koocli"},
+        )
+        self.assertEqual(payload, {"ok": True})
+        self.assertEqual(meta.channel, "koocli")
+
+    def test_auto_empty_channels_raises(self):
+        with self.assertRaises(CredentialConfigError):
+            execute_with_fallback(
+                "op", "auto", Credentials("a", "s"),
+                koocli_fn=lambda: 1,
+                available_channels=set(),
+            )
+
+    def test_koocli_only_with_none_creds(self):
+        payload, meta = execute_with_fallback(
+            "op", "koocli", None,
+            koocli_fn=lambda: {"ok": True},
+            available_channels={"koocli"},
+        )
+        self.assertEqual(payload, {"ok": True})
+        self.assertTrue(meta.ok)
 
 
 class TestNormalize(unittest.TestCase):

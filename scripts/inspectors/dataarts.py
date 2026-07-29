@@ -51,6 +51,8 @@ def inspect(
     executor: str,
     creds: Credentials,
     execution: list[ExecutionMeta],
+    *,
+    available_channels: set[str] | None = None,
 ) -> dict[str, Any]:
     """C1: DataArts 巡检编排。
 
@@ -62,7 +64,7 @@ def inspect(
     overview: dict[str, int] = {}
 
     # 1. 先调 B1 取实例状态总览计数
-    overview, meta = B1.call(config, executor, creds, execution)
+    overview, meta = B1.call(config, executor, creds, execution, available_channels=available_channels)
     if meta.incomplete:
         incomplete_sources.append(f"dataarts:{config.workspace_id}:overview_failed")
 
@@ -82,6 +84,7 @@ def inspect(
             config, executor, creds, execution,
             job_name=job_name, status=STATUS_FAIL,
             min_plan_time=config.start_ms, max_plan_time=config.end_ms,
+            available_channels=available_channels,
         )
         if imeta.incomplete:
             incomplete_sources.append(f"dataarts:{config.workspace_id}:{job_name}:instances_failed")
