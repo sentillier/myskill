@@ -23,8 +23,10 @@ description: >-
 
 ## Prerequisites
 
-- KooCLI 7.2.12+ 已安装并可用 `hcloud`。
-- AK/SK（或临时凭证 + Security Token）已配置为环境变量。
+- KooCLI 7.2.12+ 已安装并可用 `hcloud`（安装与配置见 [KooCLI 使用说明](references/koocli-usage.md)）。
+- 凭证（二选一）：
+  - **环境变量**：`HUAWEICLOUD_SDK_AK` + `HUAWEICLOUD_SDK_SK`（或 `HW_ACCESS_KEY`/`SECRET_KEY` 等任一对）
+  - **KooCLI profile**：`hcloud configure set --cli-profile=<name> --cli-mode=AKSK --cli-region=<region> --cli-access-key=<AK> --cli-secret-key=<SK>` 配好后用 `--profile <name>` 调用
 - 目标服务 IAM 只读权限：DataArts workspace 只读角色 / MRS `mrs:cluster:listJobs` / CDM `CDM ReadOnlyAccess`。
 - `workspace_id`（DataArts）必须由用户提供，不得从 `ListWorkspaces` 推导。
 
@@ -34,7 +36,7 @@ description: >-
 
 ## Workflow
 
-1. **凭证门**：`check_credentials.py`，缺失即 exit 2。
+1. **凭证门**：`check_credentials.py`，缺失即 exit 2 并提示上述两种配证方式。
 2. **参数确认**：region、project_id、workspace_id、cluster_ids、时间窗口、长运行阈值、结果上限。
 3. **配置 JSON**：不含凭证，仅含巡检范围与阈值。
 4. **执行**：按服务串行巡检（DataArts → MRS → CDM），每操作独立 fallback。
@@ -81,6 +83,7 @@ JSON 报告（schema 见 `references/output-format.md`）+ 可选 Markdown 摘�
 - [接口研究矩阵](references/api-operation-matrix.md)
 - [已核验 API Path](references/api-paths.md)
 - [凭证配置](references/credential-configuration.md)
+- [KooCLI 使用说明](references/koocli-usage.md)
 - [输入参数格式](references/parameter-format.md)
 - [输出格式](references/output-format.md)
 - [IAM 最小权限](references/iam-policies.md)

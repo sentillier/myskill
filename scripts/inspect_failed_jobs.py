@@ -60,6 +60,10 @@ def main(argv: list[str] | None = None) -> int:
     creds, cred_source = resolve_credentials(profile=args.profile)
     if creds is None or not creds.complete:
         print("ERROR: credentials not found (env or profile)", file=sys.stderr)
+        print("方式一（环境变量）：HUAWEICLOUD_SDK_AK/SK 等任一对", file=sys.stderr)
+        print("方式二（KooCLI profile）：", file=sys.stderr)
+        print("  hcloud configure set --cli-profile=myprofile --cli-mode=AKSK --cli-region=cn-east-3 --cli-access-key=AK --cli-secret-key=SK", file=sys.stderr)
+        print(f"  配好后用 --profile myprofile 调用", file=sys.stderr)
         return 2
 
     anomalies: list[dict] = []

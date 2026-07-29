@@ -22,10 +22,16 @@ def main(argv: list[str] | None = None) -> int:
     creds, source = resolve_credentials(profile=args.profile)
     if creds is None or not creds.complete:
         print("ERROR: credentials not found.", file=sys.stderr)
-        print("Set one of the AK/SK env pairs:", file=sys.stderr)
+        print("方式一（环境变量）：设置任一 AK/SK 对", file=sys.stderr)
         print("  HUAWEICLOUD_SDK_AK/SK | HW_ACCESS_KEY/SECRET_KEY | HUAWEI_CLOUD_AK/SK | HWC_AK/SK | HUAWEI_AK/SK", file=sys.stderr)
-        if args.profile:
-            print(f"Or configure KooCLI profile '{args.profile}' via: hcloud configure set --cli-profile={args.profile}", file=sys.stderr)
+        print("方式二（KooCLI profile）：", file=sys.stderr)
+        print("  hcloud configure set \\", file=sys.stderr)
+        print("    --cli-profile=myprofile \\", file=sys.stderr)
+        print("    --cli-mode=AKSK \\", file=sys.stderr)
+        print("    --cli-region=cn-east-3 \\", file=sys.stderr)
+        print("    --cli-access-key=你的AK \\", file=sys.stderr)
+        print("    --cli-secret-key=你的SK", file=sys.stderr)
+        print(f"  配好后用 --profile myprofile 调用", file=sys.stderr)
         return 2
     print(f"OK: credentials present (source={source})")
     return 0
