@@ -1,0 +1,27 @@
+{
+  "workflow_id": "supplement-data",
+  "status": "template_requires_runtime_context",
+  "steps": [
+    {
+      "step": 1,
+      "operation": "CreateFactorySupplementDataInstance",
+      "relation": "exact",
+      "risk_level": "write",
+      "api_documents": [
+        "04-api/modules/data-development-v2/APIs/createfactorysupplementdatainstance-6-2-1.md"
+      ]
+    },
+    {
+      "step": 2,
+      "operation": "ShowFactorySupplementDataInstance",
+      "relation": "unresolved",
+      "risk_level": "read",
+      "api_documents": []
+    }
+  ],
+  "safety": {
+    "confirm_before": [
+      1
+    ]
+  }
+}

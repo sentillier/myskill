@@ -1,0 +1,58 @@
+# data-catalog
+
+- API 数量：51
+- 参考知识单元：0
+
+## API 索引
+
+- [10.1.1 查询业务资产 - ShowBusinessAssets](APIs/showbusinessassets-10-1-1.md) — `POST /v3/{project_id}/asset/business-assets/search`
+- [10.1.2 查询业务资产目录树 - ShowBusinessAssetsTree](APIs/showbusinessassetstree-10-1-2.md) — `GET /v3/{project_id}/business-assets/tree/subnode`
+- [10.2.1 查询指标资产目录树 - ShowMetricTree](APIs/showmetrictree-10-2-1.md) — `GET /v3/{project_id}/asset/metric-tree`
+- [10.2.2 查询指标资产 - ShowMetricAssets](APIs/showmetricassets-10-2-2.md) — `POST /v3/{project_id}/asset/metric-assets/search`
+- [10.3.1 获取技术资产统计信息 - ShowTechnicalAssetsStatistic](APIs/showtechnicalassetsstatistic-10-3-1.md) — `GET /v3/{project_id}/asset/statistic/assets/technical-assets`
+- [10.3.2 获取业务资产统计信息 - ShowBusinessAssetsStatistic](APIs/showbusinessassetsstatistic-10-3-2.md) — `GET /v3/{project_id}/asset/statistic/assets/business-assets`
+- [10.4.1 查询技术资产 - ShowEntities](APIs/showentities-10-4-1.md) — `POST /v3/{project_id}/asset/entities/search`
+- [10.4.2 根据guid获取资产详情 - ShowEntityInfoByGuid](APIs/showentityinfobyguid-10-4-2.md) — `GET /v3/{project_id}/asset/entities/{guid}`
+- [10.4.3 添加或修改资产 - CreateOrUpdateAsset](APIs/createorupdateasset-10-4-3.md) — `POST /v3/{project_id}/asset`
+- [10.4.4 删除资产 - DeleteAsset](APIs/deleteasset-10-4-4.md) — `DELETE /v3/{project_id}/asset/{guid}`
+- [10.4.5 修改资产指定属性 - UpdateEntityAttribute](APIs/updateentityattribute-10-4-5.md) — `PUT /v3/{project_id}/asset/guid/{guid}/attribute`
+- [10.5.1 批量资产关联分类 - BatchAssociateClassificationToEntities](APIs/batchassociateclassificationtoentities-10-5-1.md) — `POST /v3/{project_id}/asset/entities/classification`
+- [10.5.2 资产关联分类 - AssociateClassificationToEntity](APIs/associateclassificationtoentity-10-5-2.md) — `POST /v3/{project_id}/asset/entities/guid/{guid}/classification`
+- [10.5.3 移除资产关联的分类 - DeleteClassificationFromEntities](APIs/deleteclassificationfromentities-10-5-3.md) — `PUT /v3/{project_id}/asset/entities/guid/{guid}/classification`
+- [10.6.1 批量资产关联密级 - BatchAssociateSecurityLevelToEntities](APIs/batchassociatesecurityleveltoentities-10-6-1.md) — `PUT /v3/{project_id}/asset/entities/security-level`
+- [10.6.2 资产关联密级 - AssociateSecurityLevelToEntitie](APIs/associatesecurityleveltoentitie-10-6-2.md) — `PUT /v3/{project_id}/asset/entities/guid/{guid}/security-level`
+- [10.6.3 移除资产关联密级 - DeleteSecurityLevelFromEntity](APIs/deletesecuritylevelfromentity-10-6-3.md) — `DELETE /v3/{project_id}/asset/entities/guid/{guid}/security-level`
+- [10.7.1 查询概要 - ShowDataProfile](APIs/showdataprofile-10-7-1.md) — `GET /v3/{project_id}/asset/profile`
+- [10.7.2 指定字段采集概要 - RenewDataProfile](APIs/renewdataprofile-10-7-2.md) — `POST /v3/{project_id}/asset/profile/columns`
+- [10.7.3 表数据预览 - ShowDataPreview](APIs/showdatapreview-10-7-3.md) — `GET /v3/{project_id}/asset/entities/guid/{guid}/preview`
+- [10.8.1 无血缘关系表查询 - ShowUnrelatedTable](APIs/showunrelatedtable-10-8-1.md) — `POST /v3/{project_id}/lineage/search/unrelated/table`
+- [10.8.2 血缘查询 - ShowLineage](APIs/showlineage-10-8-2.md) — `GET /v3/{project_id}/entities/{guid}/lineage`
+- [10.8.3 血缘导入 - ImportLineage](APIs/importlineage-10-8-3.md) — `POST /v3/{project_id}/lineage/import`
+- [10.8.4 创建血缘信息 - CreateLineageInfo](APIs/createlineageinfo-10-8-4.md) — `POST /v1/{project_id}/lineage/lineage-info`
+- [10.9.1 查询采集任务列表 - ShowTaskList](APIs/showtasklist-10-9-1.md) — `POST /v3/{project_id}/metadata/tasks/search`
+- [10.9.2 创建采集任务 - CreateTask](APIs/createtask-10-9-2.md) — `POST /v3/{project_id}/metadata/tasks/create`
+- [10.9.3 查询采集任务详情 - ShowTaskInfo](APIs/showtaskinfo-10-9-3.md) — `GET /v3/{project_id}/metadata/tasks/{task_id}`
+- [10.9.4 编辑采集任务 - UpdateTaskInfo](APIs/updatetaskinfo-10-9-4.md) — `PUT /v3/{project_id}/metadata/tasks/{task_id}`
+- [10.9.5 删除单个采集任务 - DeleteTaskInfo](APIs/deletetaskinfo-10-9-5.md) — `DELETE /v3/{project_id}/metadata/tasks/{task_id}`
+- [10.9.6 启动、调度、停止采集任务 - ExecuteTaskAction](APIs/executetaskaction-10-9-6.md) — `POST /v3/{project_id}/metadata/tasks/{task_id}/action`
+- [10.9.7 获取任务日志 - ShowInstanceLog](APIs/showinstancelog-10-9-7.md) — `POST /v3/{project_id}/metadata/tasks/{task_id}/{instance_id}/log`
+- [10.10.1 元数据实时同步接口(邀测) - BatchSyncMetadata](APIs/batchsyncmetadata-10-10-1.md) — `POST /v1/{project_id}/metadata/async-bulk`
+- [10.10.2 搜索查询标签分页展示(邀测) - ShowTags](APIs/showtags-10-10-2.md) — `POST /v3/{project_id}/datamap/tags/search`
+- [10.10.3 用户行为分析(邀测) - ParseUserBehavior](APIs/parseuserbehavior-10-10-3.md) — `POST /v3/{project_id}/datamap/uba`
+- [10.10.4 资产搜索(邀测) - ShowDataSets](APIs/showdatasets-10-10-4.md) — `POST /v3/{project_id}/datamap/entities/search`
+- [10.10.5 创建或修改资产(邀测) - CreateOrUpdateEntities](APIs/createorupdateentities-10-10-5.md) — `POST /v1/{project_id}/datamap/entities`
+- [10.10.6 资产详情(邀测) - ShowDataDetail](APIs/showdatadetail-10-10-6.md) — `GET /v1/{project_id}/datamap/entities/guid/{guid}`
+- [10.10.7 删除资产(邀测) - DeleteEntity](APIs/deleteentity-10-10-7.md) — `DELETE /v1/{project_id}/datamap/entities/guid/{guid}`
+- [10.10.8 资产血缘(邀测) - ShowDatamapLineage](APIs/showdatamaplineage-10-10-8.md) — `GET /v2/{project_id}/datamap/lineage/guid/{guid}`
+- [10.10.9 批量血缘(邀测) - ShowLineageBulk](APIs/showlineagebulk-10-10-9.md) — `GET /v1/{project_id}/datamap/lineage/bulk`
+- [10.10.10 表关联作业算子列表(邀测) - ShowNodes](APIs/shownodes-10-10-10.md) — `GET /v1/{project_id}/datamap/table/{guid}/node`
+- [10.10.11 产出信息(邀测) - ShowInstanceInfos](APIs/showinstanceinfos-10-10-11.md) — `GET /v1/{project_id}/datamap/node/{task_id}/instances`
+- [10.10.12 批量打标签(邀测) - BatchTag](APIs/batchtag-10-10-12.md) — `POST /v1/{project_id}/datamap/entities/guids/tags`
+- [10.10.13 获取队列(邀测) - ShowQueues](APIs/showqueues-10-10-13.md) — `GET /v1/{project_id}/datamap/entities/queue`
+- [10.10.14 数据预览(邀测) - ShowTableData](APIs/showtabledata-10-10-14.md) — `GET /v1/{project_id}/datamap/entities/guid/{guid}/preview`
+- [10.10.15 批量获取资产信息(邀测) - ListEntityDetails](APIs/listentitydetails-10-10-15.md) — `POST /v1/{project_id}/datamap/entities/guids`
+- [10.10.16 空间资产目录树(邀测) - ListCategoriesTree](APIs/listcategoriestree-10-10-16.md) — `GET /v2/{project_id}/datamap/categories/workspace/{workspace_id}`
+- [10.10.17 获取目录下逻辑实体(邀测) - ListLogicEntities](APIs/listlogicentities-10-10-17.md) — `GET /v2/{project_id}/datamap/logicentitys/guid/{guid}`
+- [10.10.18 导入血缘(邀测) - ImportDataMapLineage](APIs/importdatamaplineage-10-10-18.md) — `POST /v1/{project_id}/datamap/lineage/import`
+- [10.11.1 查询标签列表 - ShowGlossaryList](APIs/showglossarylist-10-11-1.md) — `GET /v3/{project_id}/tags`
+- [10.11.2 标签关联到资产 - AddTagToAsset](APIs/addtagtoasset-10-11-2.md) — `POST /v3/{project_id}/tags/{term_guid}/assignedentities`

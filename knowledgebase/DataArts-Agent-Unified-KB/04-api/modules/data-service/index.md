@@ -1,0 +1,69 @@
+# data-service
+
+- API 数量：62
+- 参考知识单元：0
+
+## API 索引
+
+- [11.1.1 创建API - CreateApi](APIs/createapi-11-1-1.md) — `POST /v1/{project_id}/service/apis`
+- [11.1.2 查询API列表 - ListApis](APIs/listapis-11-1-2.md) — `GET /v1/{project_id}/service/apis`
+- [11.1.3 更新API - UpdateApi](APIs/updateapi-11-1-3.md) — `PUT /v1/{project_id}/service/apis/{api_id}`
+- [11.1.4 查询API信息 - ShowApi](APIs/showapi-11-1-4.md) — `GET /v1/{project_id}/service/apis/{api_id}`
+- [11.1.5 批量删除API - DeleteApi](APIs/deleteapi-11-1-5.md) — `POST /v1/{project_id}/service/apis/batch-delete`
+- [11.1.6 发布API - PublishApiToInstance](APIs/publishapitoinstance-11-1-6.md) — `POST /v1/{project_id}/service/apis/{api_id}/instances/{instance_id}/publish`
+- [11.1.7 API操作(下线/停用/恢复) - ExecuteApiToInstance](APIs/executeapitoinstance-11-1-7.md) — `POST /v1/{project_id}/service/apis/{api_id}/instances/{instance_id}/action`
+- [11.1.8 批量授权API(专享版) - AuthorizeApiToInstance](APIs/authorizeapitoinstance-11-1-8.md) — `POST /v1/{project_id}/service/apis/{api_id}/instances/{instance_id}/authorize`
+- [11.1.9 调试API - DebugApi](APIs/debugapi-11-1-9.md) — `POST /v1/{project_id}/service/apis/{api_id}/instances/{instance_id}/test`
+- [11.1.10 API授权操作(授权/取消授权/申请/续约) - AuthorizeActionApiToInstance](APIs/authorizeactionapitoinstance-11-1-10.md) — `POST /v1/{project_id}/service/apis/authorize/action`
+- [11.1.11 查看API发布信息(专享版) - SearchPublishInfo](APIs/searchpublishinfo-11-1-11.md) — `GET /v1/{project_id}/service/apis/{api_id}/publish-info`
+- [11.1.12 查看API不同操作对应的实例信息(专享版) - ListInstanceList](APIs/listinstancelist-11-1-12.md) — `GET /v1/{project_id}/service/apis/{api_id}/instances`
+- [11.1.13 查看API调试信息(专享版) - SearchDebugInfo](APIs/searchdebuginfo-11-1-13.md) — `GET /v1/{project_id}/service/apis/{api_id}/debug-info`
+- [11.1.14 导入包含API信息的EXCEL文件 - ImportDataServiceExcel](APIs/importdataserviceexcel-11-1-14.md) — `POST /v1/{project_id}/service/import/excel`
+- [11.1.15 导出包含API信息的EXCEL文件 - ExportDataServiceExcel](APIs/exportdataserviceexcel-11-1-15.md) — `POST /v1/{project_id}/service/export/excel`
+- [11.1.16 全量导出包含API的EXCEL压缩文件 - ExportDataServiceZip](APIs/exportdataservicezip-11-1-16.md) — `POST /v1/{project_id}/service/export/zip`
+- [11.1.17 下载EXCEL模板 - ExportDataServiceExcelTemplate](APIs/exportdataserviceexceltemplate-11-1-17.md) — `GET /v1/{project_id}/service/export/excel-template`
+- [11.2.1 查询申请列表 - ListApply](APIs/listapply-11-2-1.md) — `GET /v1/{project_id}/service/applys`
+- [11.2.2 审核申请 - BatchApproveApply](APIs/batchapproveapply-11-2-2.md) — `POST /v1/{project_id}/service/applys`
+- [11.2.3 获取申请详情 - ShowApplyDetail](APIs/showapplydetail-11-2-3.md) — `GET /v1/{project_id}/service/applys/{apply_id}`
+- [11.3.1 查询消息列表 - ListMessage](APIs/listmessage-11-3-1.md) — `GET /v1/{project_id}/service/messages`
+- [11.3.2 处理消息 - ConfirmMessage](APIs/confirmmessage-11-3-2.md) — `POST /v1/{project_id}/service/messages`
+- [11.3.3 获取消息详情 - ShowMessageDetail](APIs/showmessagedetail-11-3-3.md) — `GET /v1/{project_id}/service/messages/{message_id}`
+- [11.4.1 查询API已授权的APP - SearchAuthorizeApp](APIs/searchauthorizeapp-11-4-1.md) — `GET /v1/{project_id}/service/authorize/apis/{api_id}`
+- [11.4.2 查询APP已拥有授权的API - SearchBindApi](APIs/searchbindapi-11-4-2.md) — `GET /v1/{project_id}/service/authorize/apps/{app_id}`
+- [11.5.1 获取当前目录下的所有类型列表 - ListAllCatalogList](APIs/listallcataloglist-11-5-1.md) — `GET /v1/{project_id}/service/servicecatalogs/{catalog_id}/detail`
+- [11.5.2 获取当前目录下的API列表 - ListApiCatalogList](APIs/listapicataloglist-11-5-2.md) — `GET /v1/{project_id}/service/servicecatalogs/{catalog_id}/apis`
+- [11.5.3 获取当前目录下的目录列表（全量） - ListCatalogList](APIs/listcataloglist-11-5-3.md) — `GET /v1/{project_id}/service/servicecatalogs/{catalog_id}/catalogs`
+- [11.5.4 更新服务目录 - UpdateCatalog](APIs/updatecatalog-11-5-4.md) — `PUT /v1/{project_id}/service/servicecatalogs/{catalog_id}`
+- [11.5.5 查询服务目录 - ShowCatalogDetail](APIs/showcatalogdetail-11-5-5.md) — `GET /v1/{project_id}/service/servicecatalogs/{catalog_id}`
+- [11.5.6 创建服务目录 - CreateServiceCatalog](APIs/createservicecatalog-11-5-6.md) — `POST /v1/{project_id}/service/servicecatalogs`
+- [11.5.7 批量删除目录 - DeleteServiceCatalog](APIs/deleteservicecatalog-11-5-7.md) — `POST /v1/{project_id}/service/servicecatalogs/batch-delete`
+- [11.5.8 移动当前目录至新目录 - MigrateCatalog](APIs/migratecatalog-11-5-8.md) — `POST /v1/{project_id}/service/servicecatalogs/{catalog_id}/move`
+- [11.5.9 批量移动API至新目录 - MigrateApi](APIs/migrateapi-11-5-9.md) — `POST /v1/{project_id}/service/servicecatalogs/apis/batch-move`
+- [11.5.10 通过路径获取ID - SearchIdByPath](APIs/searchidbypath-11-5-10.md) — `GET /v1/{project_id}/service/servicecatalogs/ids`
+- [11.5.11 通过ID获取路径 - ShowPathById](APIs/showpathbyid-11-5-11.md) — `GET /v1/{project_id}/service/servicecatalogs/{catalog_id}/paths`
+- [11.5.12 通过目录ID获取路径对象 - ShowPathObjectById](APIs/showpathobjectbyid-11-5-12.md) — `GET /v1/{project_id}/service/servicecatalogs/{catalog_id}/layerpaths`
+- [11.5.13 查询服务目录API列表 - ListDataServiceMarketApis](APIs/listdataservicemarketapis-11-5-13.md) — `POST /v1/{project_id}/service/market`
+- [11.6.1 获取网关实例(专享版) - ListApicInstances](APIs/listapicinstances-11-6-1.md) — `GET /v1/{project_id}/service/apigw/instances`
+- [11.6.2 获取网关分组 - ListApicGroups](APIs/listapicgroups-11-6-2.md) — `GET /v1/{project_id}/service/apigw/instances/{apig_instance_id}/groups`
+- [11.7.1 创建应用 - CreateApp](APIs/createapp-11-7-1.md) — `POST /v1/{project_id}/service/apps`
+- [11.7.2 查询应用列表 - ListApps](APIs/listapps-11-7-2.md) — `GET /v1/{project_id}/service/apps`
+- [11.7.3 更新应用 - UpdateApp](APIs/updateapp-11-7-3.md) — `PUT /v1/{project_id}/service/apps/{app_id}`
+- [11.7.4 删除应用 - DeleteApp](APIs/deleteapp-11-7-4.md) — `DELETE /v1/{project_id}/service/apps/{app_id}`
+- [11.7.5 查询应用详情 - ShowAppInfo](APIs/showappinfo-11-7-5.md) — `GET /v1/{project_id}/service/apps/{app_id}`
+- [11.8.1 查询统计用户相关的总览开发指标 - ShowApisOverview](APIs/showapisoverview-11-8-1.md) — `GET /v1/{project_id}/service/statistic/apis-overview`
+- [11.8.2 查询统计用户相关的总览调用指标 - ShowAppsOverview](APIs/showappsoverview-11-8-2.md) — `GET /v1/{project_id}/service/statistic/apps-overview`
+- [11.8.3 查询API服务调用TopN - ListApisTop](APIs/listapistop-11-8-3.md) — `GET /v1/{project_id}/service/statistic/apis-top-n`
+- [11.8.4 查询APP服务使用TopN - ListAppsTop](APIs/listappstop-11-8-4.md) — `GET /v1/{project_id}/service/statistic/apps-top-n`
+- [11.8.5 查询API统计数据详情 - ShowApisDetail](APIs/showapisdetail-11-8-5.md) — `GET /v1/{project_id}/service/statistic/apis-detail/{api_id}`
+- [11.8.6 查询APP统计数据详情 - ShowAppsDetail](APIs/showappsdetail-11-8-6.md) — `GET /v1/{project_id}/service/statistic/apps-detail/{app_id}`
+- [11.8.7 查询API仪表板数据详情 - ShowApisDashboard](APIs/showapisdashboard-11-8-7.md) — `GET /v1/{project_id}/service/statistic/apis-dashboards`
+- [11.8.8 查询指定API仪表板数据详情 - ShowApiDashboard](APIs/showapidashboard-11-8-8.md) — `GET /v1/{project_id}/service/statistic/apis-dashboards/{api_id}`
+- [11.8.9 查询APP仪表板数据详情 - ShowAppsDashboard](APIs/showappsdashboard-11-8-9.md) — `GET /v1/{project_id}/service/statistic/apps-dashboards`
+- [11.8.10 查询指定API应用调用TopN - ListApiTopN](APIs/listapitopn-11-8-10.md) — `GET /v1/{project_id}/service/statistic/apis-top-n/{api_id}`
+- [11.9.1 获取审批人列表 - ListDataServiceApprovers](APIs/listdataserviceapprovers-11-9-1.md) — `GET /v1/{project_id}/service/authorizeapply/approver`
+- [11.10.1 查询集群概览信息列表 - ListDataServiceInstancesOverview](APIs/listdataserviceinstancesoverview-11-10-1.md) — `GET /v1/{project_id}/service/instances/overview`
+- [11.10.2 查询集群详情信息列表 - ListDataServiceInstancesDetail](APIs/listdataserviceinstancesdetail-11-10-2.md) — `GET /v1/{project_id}/service/instances`
+- [11.10.3 查询集群详情信息 - ShowDataServiceInstance](APIs/showdataserviceinstance-11-10-3.md) — `GET /v1/{project_id}/service/instances/{instance_id}`
+- [11.10.4 查询数据服务集群访问日志列表 - ListDataServiceInstanceAccesslogs](APIs/listdataserviceinstanceaccesslogs-11-10-4.md) — `GET /v1/{project_id}/service/instances/{instance_id}/accesslog`
+- [11.10.5 开启数据服务集群OBS日志转储 - UpdateDataServiceInstanceObsLog](APIs/updatedataserviceinstanceobslog-11-10-5.md) — `PUT /v1/{project_id}/service/instances/{instance_id}/obs-log-dump`
+- [11.10.6 开启数据服务集群LTS日志转储 - UpdateDataServiceInstanceLtsLog](APIs/updatedataserviceinstanceltslog-11-10-6.md) — `PUT /v1/{project_id}/service/instances/{instance_id}/lts-log-dump`

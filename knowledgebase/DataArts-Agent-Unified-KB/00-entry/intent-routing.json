@@ -1,0 +1,651 @@
+{
+  "routing_strategy": "先领域、再能力卡、再工作流与 API",
+  "routes": {
+    "workspace-management.1-实例": {
+      "domain": "workspace-management",
+      "card": "02-capability/workspace-management.1-实例.md",
+      "operations": [
+        "ListDataArtsStudioInstances"
+      ]
+    },
+    "workspace-management.2-工作空间-crud": {
+      "domain": "workspace-management",
+      "card": "02-capability/workspace-management.2-工作空间-crud.md",
+      "operations": [
+        "ListWorkspaces",
+        "CreateWorkspace",
+        "UpdateWorkspace",
+        "DeleteWorkspaces",
+        "ShowWorkspaceDetailById",
+        "CreateManagerWorkSpace",
+        "ListManagerWorkSpaces",
+        "ShowWorkSpace"
+      ]
+    },
+    "workspace-management.3-工作空间用户与角色-v3-新增": {
+      "domain": "workspace-management",
+      "card": "02-capability/workspace-management.3-工作空间用户与角色-v3-新增.md",
+      "operations": [
+        "ListManagerWorkSpaces",
+        "AddWorkSpaceUsers",
+        "DeleteWorkspaceusers",
+        "UpdateWorkSpaceUserOrGroup",
+        "ListWorkspacesForUser",
+        "ListWorkspaceRoles",
+        "ListWorkspaceusers"
+      ]
+    },
+    "data-development.1-作业与脚本": {
+      "domain": "data-development",
+      "card": "02-capability/data-development.1-作业与脚本.md",
+      "operations": [
+        "ListFactoryScripts",
+        "ShowFactoryFullText",
+        "UpdateFactoryJobName",
+        "SetFactoryJobTags"
+      ]
+    },
+    "data-development.2-实例查询与日志-运维核心": {
+      "domain": "data-development",
+      "card": "02-capability/data-development.2-实例查询与日志-运维核心.md",
+      "operations": [
+        "ListJobInstances",
+        "ListFactoryJobInstancesByName",
+        "ShowInstanceInfos",
+        "ShowInstanceLog",
+        "ShowInstanceResult",
+        "ListFactoryTaskOverview",
+        "ListFactoryTaskCompletion",
+        "ListInstanceList",
+        "ListInstances"
+      ]
+    },
+    "data-development.3-重跑-补数据-停止": {
+      "domain": "data-development",
+      "card": "02-capability/data-development.3-重跑-补数据-停止.md",
+      "operations": [
+        "RetryFactoryJobInstance",
+        "CreateFactorySupplementDataInstance",
+        "ShowFactorySupplementData",
+        "StopFactorySupplementDataInstance",
+        "ExecuteTaskAction"
+      ]
+    },
+    "data-development.4-发布包": {
+      "domain": "data-development",
+      "card": "02-capability/data-development.4-发布包.md",
+      "operations": [
+        "ListFactoryReleasePackages",
+        "ShowFactoryPackageDetail",
+        "CancelFactoryPackages",
+        "CreateFactoryPendingItemsPackage",
+        "ListFactoryPendingItems",
+        "ConfirmApprovals",
+        "ConfirmMessage",
+        "RollbackApproval"
+      ]
+    },
+    "data-development.5-告警与基线": {
+      "domain": "data-development",
+      "card": "02-capability/data-development.5-告警与基线.md",
+      "operations": [
+        "ListFactoryAlarmInfo",
+        "ListFactoryAlarmRules",
+        "CreateFactoryBaseline",
+        "ListSearchFactoryBaselines",
+        "ListFactorySearchBaselineInstances",
+        "ListSearchFactoryEvents"
+      ]
+    },
+    "data-development.6-工作空间审批": {
+      "domain": "data-development",
+      "card": "02-capability/data-development.6-工作空间审批.md",
+      "operations": [
+        "ListFactoryWorkspacesApproval"
+      ]
+    },
+    "data-design.1-目录-主题-分层": {
+      "domain": "data-design",
+      "card": "02-capability/data-design.1-目录-主题-分层.md",
+      "operations": [
+        "ListCatalogList",
+        "ListAllCatalogList",
+        "ListCatalogTree",
+        "ShowCatalogDetail",
+        "CreateCatalog",
+        "UpdateCatalog",
+        "DeleteCatalog",
+        "ChangeCatalog",
+        "MigrateCatalog",
+        "ImportCatalogs",
+        "SearchCatalogs",
+        "ListCategoriesTree",
+        "ListCategory",
+        "ListBusiness",
+        "ShowBizCatalogDetail",
+        "CreateSubject",
+        "CreateSubjectNew",
+        "UpdateSubject",
+        "UpdateSubjectNew",
+        "DeleteSubject",
+        "DeleteSubjectNew",
+        "ListSubjectLevels",
+        "SearchSubject",
+        "SearchSubjectNew",
+        "ChangeSubjects",
+        "ListDesignDataLayers",
+        "UpdateDesignDataLayers",
+        "CreateDirectory",
+        "ListDirectories",
+        "UpdateDirectory",
+        "DeleteDirectory"
+      ]
+    },
+    "data-design.2-表模型-物理-逻辑": {
+      "domain": "data-design",
+      "card": "02-capability/data-design.2-表模型-物理-逻辑.md",
+      "operations": [
+        "CreateTableModel",
+        "UpdateTableModel",
+        "DeleteTableModel",
+        "ListTableModels",
+        "ShowTableModelById",
+        "ListTableModelRelations",
+        "CountTableModels",
+        "BatchCreateDesignTableModelsFromLogic",
+        "ListFactLogicTables",
+        "ShowFactLogicTableById",
+        "DeleteDesignFactLogicTable",
+        "CheckFactLogicTableStatus",
+        "ListDimensionLogicTables",
+        "ShowDimensionLogicTableById",
+        "DeleteDesignDimensionLogicTable",
+        "ListDesignDataLayers",
+        "SearchCustomizedFields",
+        "ListLogicEntities",
+        "CreateDesignAggregationLogicTable",
+        "CreateDesignDimension",
+        "CreateDesignAtomicIndex"
+      ]
+    },
+    "data-design.3-指标与度量": {
+      "domain": "data-design",
+      "card": "02-capability/data-design.3-指标与度量.md",
+      "operations": [
+        "CreateDesignAtomicIndex",
+        "UpdateDesignAtomicIndex",
+        "DeleteDesignAtomicIndex",
+        "ShowAtomicIndexById",
+        "SearchAtomicIndexes",
+        "CreateDesignDerivativeIndex",
+        "UpdateDesignDerivativeIndex",
+        "DeleteDesignDerivativeIndex",
+        "ShowDerivativeIndexById",
+        "ListDerivativeIndexes",
+        "CreateDesignCompoundMetric",
+        "UpdateDesignCompoundMetric",
+        "DeleteDesignCompoundMetric",
+        "ShowCompoundMetricById",
+        "ListCompoundMetrics",
+        "CreateDesignAggregationLogicTable",
+        "UpdateDesignAggregationLogicTable",
+        "DeleteDesignAggregationLogicTable",
+        "ShowAggregationLogicTableById",
+        "ListAggregationLogicTables",
+        "ListBizMetrics",
+        "CreateBizMetric",
+        "UpdateBizMetric",
+        "DeleteBizMetric",
+        "ShowBizMetricById",
+        "ListBizMetricDimensions",
+        "ListBizMetricOwners",
+        "ListMetricRelations",
+        "ShowMetricAssets",
+        "ShowMetricTree"
+      ]
+    },
+    "data-design.4-维度-码表-标准": {
+      "domain": "data-design",
+      "card": "02-capability/data-design.4-维度-码表-标准.md",
+      "operations": [
+        "CreateDesignDimension",
+        "UpdateDesignDimension",
+        "DeleteDesignDimension",
+        "ShowDimensionById",
+        "ListDimensions",
+        "ListDimensionGroups",
+        "CheckDimensionStatus",
+        "CreateCodeTable",
+        "UpdateCodeTable",
+        "DeleteCodeTable",
+        "SearchCodeTables",
+        "SearchCodeTableValues",
+        "UpdateCodeTableValues",
+        "ShowCodeTableById",
+        "CreateStandard",
+        "UpdateStandard",
+        "DeleteStandard",
+        "ShowStandardById",
+        "ListAllStandards",
+        "CountStandards",
+        "CreateStandardTemplate",
+        "UpdateStandardTemplate",
+        "DeleteStandardTemplate",
+        "ShowStandardTemplate",
+        "SearchVersions"
+      ]
+    },
+    "data-design.5-审批-发布-导入导出": {
+      "domain": "data-design",
+      "card": "02-capability/data-design.5-审批-发布-导入导出.md",
+      "operations": [
+        "BatchPublish",
+        "BatchOffline",
+        "BatchApproveApply",
+        "SearchPublishInfo",
+        "SearchDesignLatestApprovalDiff",
+        "DeleteDesignLatestApproval",
+        "ConfirmApprovals",
+        "RollbackApproval",
+        "ListApply",
+        "ShowApplyDetail",
+        "SearchApprovals",
+        "ExportDesignModels",
+        "ExportDesignModelTableDdl",
+        "ExportDesignResult",
+        "ImportModels",
+        "ImportResult",
+        "CompareDesignVersions",
+        "ShowDesignOperationResult",
+        "CountAllModels",
+        "CountOverviews",
+        "CreateApprover",
+        "DeleteApprover",
+        "ListApprovers",
+        "SearchDebugInfo",
+        "SearchSgcComputeDimensions"
+      ]
+    },
+    "data-service.1-api-管理": {
+      "domain": "data-service",
+      "card": "02-capability/data-service.1-api-管理.md",
+      "operations": [
+        "CreateApi",
+        "UpdateApi",
+        "DeleteApi",
+        "ShowApi",
+        "ListApis",
+        "MigrateApi",
+        "PublishApiToInstance",
+        "UnpublishSecurityApplication",
+        "ExecuteApiToInstance",
+        "AuthorizeActionApiToInstance",
+        "AuthorizeApiToInstance",
+        "SearchBindApi",
+        "SearchAuthorizeApp"
+      ]
+    },
+    "data-service.2-app-消费方": {
+      "domain": "data-service",
+      "card": "02-capability/data-service.2-app-消费方.md",
+      "operations": [
+        "CreateApp",
+        "UpdateApp",
+        "DeleteApp",
+        "ShowAppInfo",
+        "ListApps",
+        "SearchAuthorizeApp"
+      ]
+    },
+    "data-service.3-网关实例与分组": {
+      "domain": "data-service",
+      "card": "02-capability/data-service.3-网关实例与分组.md",
+      "operations": [
+        "ListApicInstances",
+        "ListApicGroups",
+        "ListDataServiceInstancesDetail",
+        "ListDataServiceInstancesOverview",
+        "ShowDataServiceInstance",
+        "ListDataServiceMarketApis"
+      ]
+    },
+    "data-service.4-服务目录与统计": {
+      "domain": "data-service",
+      "card": "02-capability/data-service.4-服务目录与统计.md",
+      "operations": [
+        "CreateServiceCatalog",
+        "DeleteServiceCatalog",
+        "ListApiCatalogList",
+        "ShowApiDashboard",
+        "ShowApisDashboard",
+        "ShowApisDetail",
+        "ShowApisOverview",
+        "ShowAppsDashboard",
+        "ShowAppsDetail",
+        "ShowAppsOverview",
+        "ListApisTop",
+        "ListApiTopN",
+        "ListAppsTop",
+        "ExportDataServiceExcel",
+        "ExportDataServiceExcelTemplate",
+        "ExportDataServiceZip",
+        "ImportDataServiceExcel"
+      ]
+    },
+    "data-security.1-密级与分类分级": {
+      "domain": "data-security",
+      "card": "02-capability/data-security.1-密级与分类分级.md",
+      "operations": [
+        "CreateSecuritySecrecyLevel",
+        "UpdateSecuritySecrecyLevel",
+        "DeleteSecuritySecrecyLevels",
+        "ShowSecuritySecrecyLevel",
+        "ListSecuritySecrecyLevels",
+        "CreateSecurityDataCategory",
+        "UpdateSecurityDataCategories",
+        "BatchDeleteSecurityDataCategories",
+        "ListSecurityDataCategories",
+        "CreateSecurityDataClassificationRule",
+        "UpdateSecurityDataClassificationRule",
+        "DeleteSecurityDataClassificationRule",
+        "ShowSecurityDataClassificationRule",
+        "ListSecurityDataClassificationRules",
+        "CreateSecurityDataClassificationRuleGroup",
+        "UpdateSecurityDataClassificationRuleGroup",
+        "DeleteSecurityDataClassificationRuleGroup",
+        "ShowSecurityDataClassificationRuleGroup",
+        "ListSecurityDataClassificationRuleGroups",
+        "ImportSecurityBuiltinCategoryGroups",
+        "CheckSecurityDataClassificationCombineRule",
+        "UpdateSecurityDataClassificationCombineRule",
+        "CreateSecurityDataClassificationCombineRule",
+        "AssociateClassificationToEntity",
+        "BatchAssociateClassificationToEntities",
+        "DeleteClassificationFromEntities"
+      ]
+    },
+    "data-security.2-脱敏": {
+      "domain": "data-security",
+      "card": "02-capability/data-security.2-脱敏.md",
+      "operations": [
+        "CreateSecurityDynamicMaskingPolicy",
+        "UpdateSecurityDynamicMaskingPolicy",
+        "DeleteSecurityDynamicMaskingPolicies",
+        "ShowSecurityDynamicMaskingPolicy",
+        "ListSecurityDynamicMaskingPolicies",
+        "ShowSecurityNoMaskingTableResult"
+      ]
+    },
+    "data-security.3-权限集与资源策略": {
+      "domain": "data-security",
+      "card": "02-capability/data-security.3-权限集与资源策略.md",
+      "operations": [
+        "CreateSecurityPermissionSet",
+        "UpdateSecurityPermissionSet",
+        "DeleteSecurityPermissionSet",
+        "ShowSecurityPermissionSet",
+        "ListSecurityPermissionSets",
+        "CreateSecurityPermissionSetMember",
+        "BatchCreateSecurityPermissionSetMembers",
+        "BatchDeleteSecurityPermissionSetMembers",
+        "ListSecurityPermissionSetMembers",
+        "CreateSecurityPermissionSetPermission",
+        "UpdateSecurityPermissionSetPermission",
+        "BatchCreateSecurityPermissionSetPermissions",
+        "BatchDeleteSecurityPermissionSetPermissions",
+        "ListSecurityPermissionSetPermissions",
+        "CreateSecurityResourcePermissionPolicy",
+        "UpdateSecurityResourcePermissionPolicy",
+        "BatchDeleteSecurityResourcePermissionPolicies",
+        "ShowSecurityResourcePermissionPolicy",
+        "ListSecurityResourcePermissions",
+        "ListSecurityRoleActions",
+        "ListSecurityDatasourceActions",
+        "ListSecurityUnreasonablePermissions",
+        "AssociateSecurityLevelToEntitie",
+        "BatchAssociateSecurityLevelToEntities",
+        "DeleteSecurityLevelFromEntity"
+      ]
+    },
+    "data-security.4-成员权限与队列资源-v3-新增": {
+      "domain": "data-security",
+      "card": "02-capability/data-security.4-成员权限与队列资源-v3-新增.md",
+      "operations": [
+        "ListSecurityMemberPermission",
+        "ListSecurityMemberTablePermission",
+        "ListSecurityUserTablePermission",
+        "ListSecurityTableApprovers",
+        "UpdateSecurityMemberPermissionExpireTime",
+        "UpdateSecurityRuleEnableStatus",
+        "ListSecurityMemberSyncTasks",
+        "ShowSecurityMemberSyncTask",
+        "CreateSecurityAssignedQueue",
+        "DeleteSecurityAssignedQueue",
+        "ListSecurityAssignedQueues",
+        "UpdateSecurityAssignedQueue",
+        "ApplySecurityTableAuthority"
+      ]
+    },
+    "data-security.5-申请与审批": {
+      "domain": "data-security",
+      "card": "02-capability/data-security.5-申请与审批.md",
+      "operations": [
+        "AcceptSecurityApplication",
+        "BatchApproveSecurityApplications",
+        "BatchRejectSecurityApplications",
+        "UnpublishSecurityApplication",
+        "ListSecurityApprovals"
+      ]
+    },
+    "data-security.6-数据源与诊断": {
+      "domain": "data-security",
+      "card": "02-capability/data-security.6-数据源与诊断.md",
+      "operations": [
+        "ListSecurityDatasourceConfigurations",
+        "ListSecurityDatasourceUrls",
+        "ListSecurityDlfDataWareHouses",
+        "BatchUpdateSecurityDlfDataWareHouses",
+        "ExecuteSecurityDiagnose",
+        "ShowSecurityDatasourceProtectionDiagnoseResult",
+        "ShowSecurityPermissionManagementDiagnoseResult",
+        "ShowSecuritySensitiveDataDiagnoseResult",
+        "ListSecuritySensitiveDataOverviews",
+        "ListSecuritySensitiveDataDetails",
+        "ShowSecurityAdmin"
+      ]
+    },
+    "data-quality.数据质量-quality-dgc": {
+      "domain": "data-quality",
+      "card": "02-capability/data-quality.数据质量-quality-dgc.md",
+      "operations": [
+        "ListQualityTask",
+        "ShowQualityTaskDetail",
+        "ListQualityTaskLists",
+        "ListQualityTemplates",
+        "ShowTemplatesDetail",
+        "CreateTemplate",
+        "UpdateTemplate",
+        "BatchDeleteTemplates",
+        "CreateTask",
+        "DeleteTaskInfo",
+        "UpdateTaskInfo",
+        "ShowTaskInfo",
+        "ShowTaskList",
+        "ListConsistencyTask",
+        "ShowConsistencyTaskDetail",
+        "ListCondition",
+        "ShowConditionById",
+        "RemoveDesignQualityInfos",
+        "UpdateDesignTableQuality",
+        "CountOverviews"
+      ]
+    },
+    "data-assets-lineage.数据资产与血缘-asset-lineage": {
+      "domain": "data-assets-lineage",
+      "card": "02-capability/data-assets-lineage.数据资产与血缘-asset-lineage.md",
+      "operations": [
+        "ShowLineage",
+        "ShowLineageBulk",
+        "CreateLineageInfo",
+        "ImportLineage",
+        "ImportDataMapLineage",
+        "ShowDatamapLineage",
+        "CreateOrUpdateAsset",
+        "DeleteAsset",
+        "ShowBusinessAssets",
+        "ShowBusinessAssetsStatistic",
+        "ShowBusinessAssetsTree",
+        "ShowTechnicalAssetsStatistic",
+        "CreateOrUpdateEntities",
+        "ShowEntities",
+        "ShowEntityInfoByGuid",
+        "DeleteEntity",
+        "ListEntityDetails",
+        "UpdateEntityAttribute",
+        "AddDesignEntityTags",
+        "RemoveDesignEntityTags",
+        "AddTagToAsset",
+        "BatchTag",
+        "ShowTags",
+        "ShowGlossaryList",
+        "ListRelations",
+        "ShowRelationById",
+        "ShowPathById",
+        "ShowPathObjectById",
+        "ListLogicEntities",
+        "ShowDataDetail",
+        "ShowDataSets",
+        "ShowUnrelatedTable",
+        "ShowMetricAssets",
+        "ShowMetricTree",
+        "ListMetricRelations",
+        "SearchDwByType",
+        "SearchIdByPath",
+        "SearchFieldsForRelation",
+        "ListAllTables",
+        "ListDataTables"
+      ]
+    },
+    "data-profile.数据探查-profile-预览": {
+      "domain": "data-profile",
+      "card": "02-capability/data-profile.数据探查-profile-预览.md",
+      "operations": [
+        "ShowDataProfile",
+        "ShowDataPreview",
+        "ShowTableData",
+        "ShowDataSets"
+      ]
+    },
+    "metadata-connection.1-元数据": {
+      "domain": "metadata-connection",
+      "card": "02-capability/metadata-connection.1-元数据.md",
+      "operations": [
+        "ListDatabases",
+        "ListSchemas",
+        "ListAllTables",
+        "ListDataTables",
+        "ListColumns",
+        "ShowQueues",
+        "ShowNodes",
+        "BatchSyncMetadata"
+      ]
+    },
+    "metadata-connection.2-数据连接管理-v3-从-dgc-迁移-详见第-10-1-节": {
+      "domain": "metadata-connection",
+      "card": "02-capability/metadata-connection.2-数据连接管理-v3-从-dgc-迁移-详见第-10-1-节.md",
+      "operations": [
+        "CreateConnections",
+        "ListDataconnections",
+        "ShowDataconnection",
+        "UpdateDataconnection",
+        "DeleteDataconnection",
+        "AuthorizeDataConnection"
+      ]
+    },
+    "metadata-connection.3-其他": {
+      "domain": "metadata-connection",
+      "card": "02-capability/metadata-connection.3-其他.md",
+      "operations": [
+        "ListDataArtsStudioInstances",
+        "ShowFactoryFullText",
+        "ListMessage",
+        "ShowMessageDetail",
+        "ConfirmMessage",
+        "ExportDataServiceExcelTemplate",
+        "ChangeResource"
+      ]
+    },
+    "legacy-dgc.1-连接管理迁移说明-v2-v3": {
+      "domain": "legacy-dgc",
+      "card": "02-capability/legacy-dgc.1-连接管理迁移说明-v2-v3.md",
+      "operations": [
+        "ListDataconnections",
+        "DeleteConnction"
+      ]
+    },
+    "legacy-dgc.2-job-作业管理-16-个": {
+      "domain": "legacy-dgc",
+      "card": "02-capability/legacy-dgc.2-job-作业管理-16-个.md",
+      "operations": [
+        "ListFactoryJobInstancesByName",
+        "ListJobs",
+        "ShowJob",
+        "CreateJob",
+        "UpdateJob",
+        "DeleteJob",
+        "StartJob",
+        "StopJob",
+        "RunOnce",
+        "ListJobInstances",
+        "ShowJobInstance",
+        "ShowJobStatus",
+        "StopJobInstance",
+        "RestoreJobInstance",
+        "ExportJob",
+        "ExportJobList",
+        "ImportJob"
+      ]
+    },
+    "legacy-dgc.3-script-脚本管理-6-个": {
+      "domain": "legacy-dgc",
+      "card": "02-capability/legacy-dgc.3-script-脚本管理-6-个.md",
+      "operations": [
+        "ListScripts",
+        "ShowScript",
+        "CreateScript",
+        "UpdateScript",
+        "DeleteScript",
+        "ExecuteScript",
+        "CancelScript",
+        "ListScriptResults"
+      ]
+    },
+    "legacy-dgc.4-resource-资源管理-4-个": {
+      "domain": "legacy-dgc",
+      "card": "02-capability/legacy-dgc.4-resource-资源管理-4-个.md",
+      "operations": [
+        "ListResources",
+        "ShowResource",
+        "CreateResource",
+        "UpdateResource",
+        "DeleteResource",
+        "ShowFileInfo"
+      ]
+    },
+    "legacy-dgc.5-系统任务": {
+      "domain": "legacy-dgc",
+      "card": "02-capability/legacy-dgc.5-系统任务.md",
+      "operations": [
+        "ListJobs",
+        "RunOnce",
+        "ListJobInstances",
+        "ListFactoryScripts",
+        "ListSystemTasks",
+        "ShowJob",
+        "ShowFactoryFullText",
+        "RetryFactoryJobInstance",
+        "CreateFactorySupplementDataInstance"
+      ]
+    }
+  }
+}

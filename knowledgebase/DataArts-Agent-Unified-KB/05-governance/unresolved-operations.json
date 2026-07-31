@@ -1,0 +1,134 @@
+[
+  {
+    "mapping_id": "DGC.ExportConnections",
+    "cli": {
+      "service": "DGC",
+      "operation": "ExportConnections"
+    },
+    "relation": "unresolved",
+    "status": "needs_verification",
+    "risk_level": "write",
+    "api": []
+  },
+  {
+    "mapping_id": "DataArtsStudio.ListDatabases",
+    "cli": {
+      "service": "DataArtsStudio",
+      "operation": "ListDatabases"
+    },
+    "relation": "unresolved",
+    "status": "needs_verification",
+    "risk_level": "read",
+    "api": []
+  },
+  {
+    "mapping_id": "DataArtsStudio.ListSchemas",
+    "cli": {
+      "service": "DataArtsStudio",
+      "operation": "ListSchemas"
+    },
+    "relation": "unresolved",
+    "status": "needs_verification",
+    "risk_level": "read",
+    "api": []
+  },
+  {
+    "mapping_id": "DataArtsStudio.ListTables",
+    "cli": {
+      "service": "DataArtsStudio",
+      "operation": "ListTables"
+    },
+    "relation": "unresolved",
+    "status": "needs_verification",
+    "risk_level": "read",
+    "api": []
+  },
+  {
+    "mapping_id": "DataArtsStudio.ListColumns",
+    "cli": {
+      "service": "DataArtsStudio",
+      "operation": "ListColumns"
+    },
+    "relation": "unresolved",
+    "status": "needs_verification",
+    "risk_level": "read",
+    "api": []
+  },
+  {
+    "mapping_id": "DataArtsStudio.AuthorizeDataConnection",
+    "cli": {
+      "service": "DataArtsStudio",
+      "operation": "AuthorizeDataConnection"
+    },
+    "relation": "unresolved",
+    "status": "needs_verification",
+    "risk_level": "privileged",
+    "api": []
+  },
+  {
+    "mapping_id": "DataArtsStudio.UpdateSecurityMemberPermissionExpireTime",
+    "cli": {
+      "service": "DataArtsStudio",
+      "operation": "UpdateSecurityMemberPermissionExpireTime"
+    },
+    "relation": "unresolved",
+    "status": "needs_verification",
+    "risk_level": "write",
+    "api": []
+  },
+  {
+    "mapping_id": "DataArtsStudio.SearchSgcComputeDimensions",
+    "cli": {
+      "service": "DataArtsStudio",
+      "operation": "SearchSgcComputeDimensions"
+    },
+    "relation": "unresolved",
+    "status": "needs_verification",
+    "risk_level": "read",
+    "api": []
+  },
+  {
+    "mapping_id": "DataArtsStudio.ListFactorySearchBaselineInstances",
+    "cli": {
+      "service": "DataArtsStudio",
+      "operation": "ListFactorySearchBaselineInstances"
+    },
+    "relation": "unresolved",
+    "status": "needs_verification",
+    "risk_level": "read",
+    "api": []
+  },
+  {
+    "mapping_id": "DataArtsStudio.DeleteSecuritySecrecyLevels",
+    "cli": {
+      "service": "DataArtsStudio",
+      "operation": "DeleteSecuritySecrecyLevels"
+    },
+    "relation": "unresolved",
+    "status": "needs_verification",
+    "risk_level": "destructive",
+    "api": []
+  },
+  {
+    "mapping_id": "DataArtsStudio.DeleteSecurityDynamicMaskingPolicies",
+    "cli": {
+      "service": "DataArtsStudio",
+      "operation": "DeleteSecurityDynamicMaskingPolicies"
+    },
+    "relation": "unresolved",
+    "status": "needs_verification",
+    "risk_level": "destructive",
+    "api": []
+  },
+  {
+    "mapping_id": "DataArtsStudio.ListDataTables",
+    "cli": {
+      "service": "DataArtsStudio",
+      "operation": "ListDataTables"
+    },
+    "relation": "unresolved",
+    "status": "needs_verification",
+    "risk_level": "read",
+    "api": []
+  }
+]

@@ -1,0 +1,36 @@
+{
+  "workflow_id": "failed-job-diagnosis",
+  "status": "template_requires_runtime_context",
+  "steps": [
+    {
+      "step": 1,
+      "operation": "ListFactoryAlarmInfo",
+      "relation": "exact",
+      "risk_level": "read",
+      "api_documents": [
+        "04-api/modules/data-development-v2/APIs/listfactoryalarminfo-6-2-10.md"
+      ]
+    },
+    {
+      "step": 2,
+      "operation": "ListFactoryJobInstancesByName",
+      "relation": "exact",
+      "risk_level": "read",
+      "api_documents": [
+        "04-api/modules/data-development-v2/APIs/listfactoryjobinstancesbyname-6-2-15.md"
+      ]
+    },
+    {
+      "step": 3,
+      "operation": "ShowInstanceLog",
+      "relation": "exact",
+      "risk_level": "read",
+      "api_documents": [
+        "04-api/modules/data-catalog/APIs/showinstancelog-10-9-7.md"
+      ]
+    }
+  ],
+  "safety": {
+    "confirm_before": []
+  }
+}

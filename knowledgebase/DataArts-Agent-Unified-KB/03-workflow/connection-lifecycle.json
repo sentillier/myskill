@@ -1,0 +1,46 @@
+{
+  "workflow_id": "connection-lifecycle",
+  "status": "template_requires_runtime_context",
+  "steps": [
+    {
+      "step": 1,
+      "operation": "CreateConnection",
+      "relation": "alias",
+      "risk_level": "write",
+      "api_documents": [
+        "04-api/modules/management-center/APIs/createconnections-7-1-3.md"
+      ]
+    },
+    {
+      "step": 2,
+      "operation": "TestConnection",
+      "relation": "unresolved",
+      "risk_level": "execute",
+      "api_documents": []
+    },
+    {
+      "step": 3,
+      "operation": "UpdateConnection",
+      "relation": "alias",
+      "risk_level": "write",
+      "api_documents": [
+        "04-api/modules/management-center/APIs/updatedataconnection-7-1-6.md"
+      ]
+    },
+    {
+      "step": 4,
+      "operation": "DeleteConnection",
+      "relation": "unresolved",
+      "risk_level": "destructive",
+      "api_documents": []
+    }
+  ],
+  "safety": {
+    "confirm_before": [
+      1,
+      2,
+      3,
+      4
+    ]
+  }
+}

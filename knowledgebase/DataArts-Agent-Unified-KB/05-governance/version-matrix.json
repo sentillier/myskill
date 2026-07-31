@@ -1,0 +1,16 @@
+{
+  "capability_source": {
+    "name": "hcloud-dataarts-capabilities_v3.md",
+    "declared_version": "v3"
+  },
+  "api_source": {
+    "title": "数据治理中心 DataArts Studio API参考",
+    "version": "01",
+    "date": "2026-07-30",
+    "pages": 4247
+  },
+  "notes": [
+    "CLI 版本与区域可用性应在执行时核验",
+    "DGC 标识表示兼容/旧服务语境，不自动视为同义 API"
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "workflow_id": "workspace-discovery",
+  "status": "template_requires_runtime_context",
+  "steps": [
+    {
+      "step": 1,
+      "operation": "ListManagerWorkSpaces",
+      "relation": "exact",
+      "risk_level": "read",
+      "api_documents": [
+        "04-api/modules/management-center/APIs/listmanagerworkspaces-7-3-1.md"
+      ]
+    },
+    {
+      "step": 2,
+      "operation": "ShowManagerWorkSpace",
+      "relation": "unresolved",
+      "risk_level": "read",
+      "api_documents": []
+    }
+  ],
+  "safety": {
+    "confirm_before": []
+  }
+}

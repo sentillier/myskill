@@ -1,0 +1,169 @@
+[
+  {
+    "mapping_id": "DGC.CreateConnection",
+    "cli": {
+      "service": "DGC",
+      "operation": "CreateConnection"
+    },
+    "relation": "alias",
+    "status": "active",
+    "risk_level": "write",
+    "api": [
+      {
+        "operation_id": "CreateConnections",
+        "method": "POST",
+        "path": "/v1/{project_id}/data-connections",
+        "document": "04-api/modules/management-center/APIs/createconnections-7-1-3.md",
+        "source_pages": [
+          676,
+          677,
+          678,
+          679,
+          680,
+          681,
+          682,
+          683,
+          684,
+          685,
+          686,
+          687
+        ]
+      }
+    ]
+  },
+  {
+    "mapping_id": "DGC.ListConnections",
+    "cli": {
+      "service": "DGC",
+      "operation": "ListConnections"
+    },
+    "relation": "alias",
+    "status": "active",
+    "risk_level": "read",
+    "api": [
+      {
+        "operation_id": "ListDataconnections",
+        "method": "GET",
+        "path": "/v1/{project_id}/data-connections",
+        "document": "04-api/modules/management-center/APIs/listdataconnections-7-1-2.md",
+        "source_pages": [
+          670,
+          671,
+          672,
+          673,
+          674,
+          675,
+          676
+        ]
+      }
+    ]
+  },
+  {
+    "mapping_id": "DGC.ShowConnection",
+    "cli": {
+      "service": "DGC",
+      "operation": "ShowConnection"
+    },
+    "relation": "alias",
+    "status": "active",
+    "risk_level": "read",
+    "api": [
+      {
+        "operation_id": "ShowDataconnection",
+        "method": "GET",
+        "path": "/v1/{project_id}/data-connections/{data_connection_id}",
+        "document": "04-api/modules/management-center/APIs/showdataconnection-7-1-5.md",
+        "source_pages": [
+          693,
+          694,
+          695,
+          696,
+          697,
+          698
+        ]
+      }
+    ]
+  },
+  {
+    "mapping_id": "DGC.UpdateConnection",
+    "cli": {
+      "service": "DGC",
+      "operation": "UpdateConnection"
+    },
+    "relation": "alias",
+    "status": "active",
+    "risk_level": "write",
+    "api": [
+      {
+        "operation_id": "UpdateDataconnection",
+        "method": "PUT",
+        "path": "/v1/{project_id}/data-connections/{data_connection_id}",
+        "document": "04-api/modules/management-center/APIs/updatedataconnection-7-1-6.md",
+        "source_pages": [
+          698,
+          699,
+          700,
+          701,
+          702,
+          703,
+          704,
+          705,
+          706,
+          707,
+          708,
+          709
+        ]
+      }
+    ]
+  },
+  {
+    "mapping_id": "DGC.DeleteConnction",
+    "cli": {
+      "service": "DGC",
+      "operation": "DeleteConnction"
+    },
+    "relation": "alias",
+    "status": "active",
+    "risk_level": "destructive",
+    "api": [
+      {
+        "operation_id": "DeleteDataconnection",
+        "method": "DELETE",
+        "path": "/v1/{project_id}/data-connections/{data_connection_id}",
+        "document": "04-api/modules/management-center/APIs/deletedataconnection-7-1-1.md",
+        "source_pages": [
+          666,
+          667,
+          668,
+          669,
+          670
+        ]
+      }
+    ]
+  },
+  {
+    "mapping_id": "DataArtsStudio.ListSecurityMemberPermission",
+    "cli": {
+      "service": "DataArtsStudio",
+      "operation": "ListSecurityMemberPermission"
+    },
+    "relation": "alias",
+    "status": "active",
+    "risk_level": "read",
+    "api": [
+      {
+        "operation_id": "ListSecurityMemberPermissions",
+        "method": "GET",
+        "path": "/v1/{project_id}/security/permission-governance/my-permissions",
+        "document": "04-api/modules/data-security/APIs/listsecuritymemberpermissions-12-1-20.md",
+        "source_pages": [
+          3820,
+          3821,
+          3822,
+          3823,
+          3824
+        ]
+      }
+    ]
+  }
+]

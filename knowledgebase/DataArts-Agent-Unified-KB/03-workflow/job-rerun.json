@@ -1,0 +1,38 @@
+{
+  "workflow_id": "job-rerun",
+  "status": "template_requires_runtime_context",
+  "steps": [
+    {
+      "step": 1,
+      "operation": "ListFactoryJobInstancesByName",
+      "relation": "exact",
+      "risk_level": "read",
+      "api_documents": [
+        "04-api/modules/data-development-v2/APIs/listfactoryjobinstancesbyname-6-2-15.md"
+      ]
+    },
+    {
+      "step": 2,
+      "operation": "ShowInstanceLog",
+      "relation": "exact",
+      "risk_level": "read",
+      "api_documents": [
+        "04-api/modules/data-catalog/APIs/showinstancelog-10-9-7.md"
+      ]
+    },
+    {
+      "step": 3,
+      "operation": "RetryFactoryJobInstance",
+      "relation": "exact",
+      "risk_level": "execute",
+      "api_documents": [
+        "04-api/modules/data-development-v2/APIs/retryfactoryjobinstance-6-2-16.md"
+      ]
+    }
+  ],
+  "safety": {
+    "confirm_before": [
+      3
+    ]
+  }
+}
