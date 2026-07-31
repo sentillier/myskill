@@ -1,6 +1,7 @@
 # API 接口研究矩阵
 
 > 每项在实现前必须执行 `hcloud <Service> <Operation> --help` 复核。
+> ⚠️ 本矩阵以 `hcloud configure set --cli-lang=cn` 满血版为基准（DataArtsStudio 386 ops / DGC 31 ops）。未设 `--cli-lang=cn` 时 Operation 清单残缺，"✅ 支持" 的项可能报 `不支持的operation`。复核前先确认 `hcloud configure show` 的 `language=cn`。
 
 | 能力 | 操作性质 | KooCLI 7.2.12 | Python SDK 方法 | 已核验 REST Path | IAM | 结论 |
 |---|---|---|---|---|---|---|

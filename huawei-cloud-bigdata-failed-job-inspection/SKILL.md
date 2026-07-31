@@ -24,6 +24,7 @@ description: >-
 ## Prerequisites
 
 - KooCLI 7.2.12+ 已安装并可用 `hcloud`（安装与配置见 [KooCLI 使用说明](references/koocli-usage.md)）。
+- ⚠️ **KooCLI 满血配置（必做）**：`hcloud configure set --cli-lang=cn`。未设置时 KooCLI 处于残缺状态——DataArtsStudio 缺 56 个 Operation、DGC 仅暴露 6 个 Connection 操作（Job/Script/Resource 全部不可用），本 Skill 依赖的只读 Operation 会报 `不支持的operation`。设置后用 `hcloud configure show --cli-output=json` 确认 `"language": "cn"`。
 - 凭证（二选一）：
   - **环境变量**：`HUAWEICLOUD_SDK_AK` + `HUAWEICLOUD_SDK_SK`（或 `HW_ACCESS_KEY`/`SECRET_KEY` 等任一对）
   - **KooCLI profile**：`hcloud configure set --cli-profile=<name> --cli-mode=AKSK --cli-region=<region> --cli-access-key=<AK> --cli-secret-key=<SK>` 配好后用 `--profile <name>` 调用
