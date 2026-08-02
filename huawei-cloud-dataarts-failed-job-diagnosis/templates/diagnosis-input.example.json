@@ -1,0 +1,9 @@
+{
+  "region": "cn-north-4",
+  "project_id": "<project-id>",
+  "workspace_id": "<dataarts-workspace-id>",
+  "job_name": "job-a",
+  "instance_id": "<failed-instance-id>",
+  "plan_time": "2026-07-30 00:00:00"
+}
+

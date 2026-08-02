@@ -1,0 +1,4 @@
+interface:
+  display_name: "Huawei Cloud DataArts Failed Job Diagnosis"
+  short_description: "Diagnose one failed DataArts job instance safely"
+  default_prompt: "Use $huawei-cloud-dataarts-failed-job-diagnosis to diagnose this failed DataArts instance and produce a read-only D-01 report."
