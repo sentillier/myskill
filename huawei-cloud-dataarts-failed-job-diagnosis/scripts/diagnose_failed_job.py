@@ -17,6 +17,7 @@ from common.credentials import Credentials, redact, resolve_credentials
 from common.obs_config import (
     ObsConfigError,
     ensure_obs_configuration,
+    interactive_config_command,
     remediation_command,
 )
 from diagnosis import (
@@ -28,6 +29,15 @@ from diagnosis import (
     recommended_actions,
 )
 from report import build_report, plan_document
+
+
+class ObsReadBlocked(RuntimeError):
+    """OBS authentication, authorization, or endpoint failure (exit 2)."""
+
+    def __init__(self, kind: str, detail: str):
+        self.kind = kind
+        self.detail = detail
+        super().__init__(detail)
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -81,9 +91,28 @@ def diagnose(
             raw_log, log_run = B11.call(log_path, report_credentials)
             log_run_ok = log_run.ok and bool(raw_log)
             if not log_run_ok:
-                limitations.append(
-                    f"hcloud OBS cat failed: {log_run.error or 'empty log body'}"
-                )
+                detail = log_run.error or "empty log body"
+                if log_run.error_kind in {
+                    B11.AUTHENTICATION,
+                    B11.ACCESS_DENIED,
+                    B11.ENDPOINT,
+                }:
+                    raise ObsReadBlocked(log_run.error_kind, detail)
+                if log_run.error_kind == B11.OBJECT_NOT_FOUND:
+                    safe_path = redact(log_path, report_credentials, limit=500)
+                    limitations.append(
+                        f"OBS log object not found for logPath: {safe_path}"
+                    )
+                elif log_run.error_kind == B11.NETWORK:
+                    limitations.append(
+                        "hcloud OBS cat network error: "
+                        f"{detail}; check DNS/network connectivity; "
+                        f"verify AK/SK with `{interactive_config_command()}`"
+                    )
+                elif log_run.error_kind == B11.EMPTY_BODY:
+                    limitations.append("hcloud OBS cat returned an empty log body")
+                else:
+                    limitations.append(f"hcloud OBS cat failed: {detail}")
 
     tables, truncated, table_run = B10.call(config, credentials, profile)
     table_ok = table_run.ok and not truncated
@@ -169,16 +198,35 @@ def main(argv: list[str] | None = None) -> int:
         )
     except ObsConfigError as exc:
         print(f"ERROR: {redact(exc, credentials)}", file=sys.stderr)
-        print("Configure OBS and retry:", file=sys.stderr)
+        print("Check the OBS endpoint/region and retry:", file=sys.stderr)
         print(f"  {remediation_command(config.region)}", file=sys.stderr)
+        print("Verify OBS AK/SK interactively:", file=sys.stderr)
+        print(f"  {interactive_config_command()}", file=sys.stderr)
         return 2
 
-    report, complete = diagnose(
-        config,
-        credentials,
-        args.profile,
-        redaction_credentials=report_credentials,
-    )
+    try:
+        report, complete = diagnose(
+            config,
+            credentials,
+            args.profile,
+            redaction_credentials=report_credentials,
+        )
+    except ObsReadBlocked as exc:
+        if exc.kind == B11.ENDPOINT:
+            print(
+                f"ERROR: hcloud OBS cat endpoint/region error: {exc.detail}",
+                file=sys.stderr,
+            )
+        else:
+            print(
+                f"ERROR: hcloud OBS cat authentication or access denied: {exc.detail}",
+                file=sys.stderr,
+            )
+        print("Configure OBS and retry:", file=sys.stderr)
+        print(f"  {remediation_command(config.region)}", file=sys.stderr)
+        print("Verify OBS AK/SK interactively:", file=sys.stderr)
+        print(f"  {interactive_config_command()}", file=sys.stderr)
+        return 2
     _emit(report, args.output)
     return 0 if complete else 3
 

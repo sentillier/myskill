@@ -39,10 +39,11 @@ def plan_document(config: Config) -> dict[str, Any]:
         },
         "steps": [
             "credential gate (skipped in plan mode)",
-            "OBS configuration consistency gate (skipped in plan mode)",
+            "user confirms OBS AK/SK with hcloud obs config -interactive",
+            "OBS configuration and region gate (skipped in plan mode)",
             "DGC.ShowJobInstance (GET)",
             "locate status=fail node",
-            "hcloud OBS cat (read-only object stream; depends on node.logPath)",
+            "hcloud OBS cat (read-only object stream and capability check)",
             "DataArtsStudio.ListJobInputOutputTables (GET; requires job_id)",
             "classify root cause and engine boundary",
             "assemble read-only evidence and R1 recommendations",

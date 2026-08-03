@@ -10,4 +10,4 @@ class Execution:
     ok: bool
     duration_ms: int
     error: str = ""
-
+    error_kind: str = ""

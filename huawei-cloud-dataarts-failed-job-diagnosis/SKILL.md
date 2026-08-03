@@ -11,8 +11,13 @@ description: Diagnose one failed Huawei Cloud DataArts Studio batch-job instance
 
 - 要求 KooCLI 7.2.12+，并设置 `hcloud configure set --cli-lang=cn`。
 - 要求环境 AK/SK 或通过 `--profile` 指定的 KooCLI profile。
-- 要求默认 `~/.obsutilconfig` 的 AK 前三位/后三位和 endpoint region 与当前 DataArts 身份一致。
-- 显式 `--profile` 优先于环境凭证；从 `hcloud configure show` 的掩码 AK（如 `HPU****1JM`）提取指纹，SK 只确认已配置，region 必须与输入 `region` 一致。任何字段缺失、不可解析或不一致时 exit 2，且不调云。
+- 要求默认 `~/.obsutilconfig` 存在且可读；输入、显式 KooCLI profile（如有）与 OBS endpoint 的 region 必须一致。
+- OBS AK/SK 是加密密文，不读取、不解密、不比较。检查 `hcloud OBS` 配置时必须先提示用户运行以下命令，自行确认 AK/SK：
+
+```bash
+hcloud obs config -interactive
+```
+
 - 要求用户直接提供 `workspace_id`、`job_name` 和 `instance_id`；不得推导 workspace。
 - 可选提供 `job_id`。当前 `ListJobInputOutputTables` 契约要求作业 ID；缺失时将表证据标为不完整。
 
@@ -36,16 +41,16 @@ python3 scripts/diagnose_failed_job.py \
   --output <report.json>
 ```
 
-`--executor` 仅接受 `koocli`。环境 AK/SK 与 profile 均缺失，或 OBS 配置一致性门失败时 exit 2。修复 OBS 配置时由用户手工执行 `hcloud OBS config -i=你的AK -k=你的SK -e=obs.<region>.myhuaweicloud.com`；本技能不自动修改配置。完整证据链 exit 0；任何核心证据缺失仍输出 partial 报告并 exit 3。
+`--executor` 仅接受 `koocli`。环境 AK/SK 与 profile 均缺失，或 OBS 配置/region 静态门失败时 exit 2。修复 OBS 配置时由用户手工执行 `hcloud OBS config -i=你的AK -k=你的SK -e=obs.<region>.myhuaweicloud.com`；本技能不自动修改配置。完整证据链 exit 0；任何核心证据缺失仍输出 partial 报告并 exit 3。
 
 ## Workflow
 
 1. 校验配置，不从配置读取凭证。
 2. 在非 plan 模式执行凭证门。
-3. 在任何云调用前比较当前 DataArts 身份与默认 `~/.obsutilconfig` 的 AK 前三位/后三位及 region；profile SK 只确认已配置，不参与跨配置比较。
+3. 在任何云调用前检查默认 `~/.obsutilconfig`，并比较输入、显式 profile（如有）与 OBS endpoint 的 region；不检查 AK/SK。
 4. 调用 `DGC ShowJobInstance` 读取实例和节点。
 5. 仅选择 `status=fail` 的节点；无失败节点时标记证据不完整。
-6. 校验失败节点 `logPath` 是 bucket/object 均非空的 `obs://` URI，然后以参数数组执行 `hcloud OBS cat <logPath>`；不限制对象后缀。
+6. 校验失败节点 `logPath` 是 bucket/object 均非空的 `obs://` URI，然后以参数数组执行 `hcloud OBS cat <logPath>`；不限制对象后缀。成功则解析日志；认证失败、拒绝访问、对象不存在、endpoint/region、网络和空正文按 D-01 SPEC 分类处理。
 7. 在有 `job_id` 时读取输入输出表；首页超过 100 条时标记 truncated。
 8. 结合节点类型与日志信号进行保守分类；证据不足时使用 `unknown`。
 9. 按节点类型映射 `DLI`、`DWS`、`MRS`、`CDM` 或 `DataArtsStudio`，只标边界，不跨服务路由。
@@ -55,7 +60,7 @@ python3 scripts/diagnose_failed_job.py \
 
 - 只允许 GET 和 `hcloud OBS cat` 对象读取。禁止调用名称含 Create、Update、Delete、Start、Stop、Retry、Restore、Run、Cancel、Import、Export 的操作。
 - `hcloud OBS config` 只作为用户修复提示，本技能不得自动执行。
-- 使用无 shell 的 `grep -E -i -m 1` 参数数组读取 OBS 配置匹配行，只保留 AK 指纹与 region；不得输出完整 AK 行、AK 片段、SK 行或完整配置。
+- 使用无 shell 的 `grep -E -i -m 1` 参数数组只读取 OBS endpoint region；不得读取或输出 AK/SK 行或完整配置。
 - `write_actions_executed` 必须恒为 `[]`。
 - 不把原始 payload、AK、SK、token 或完整日志放入报告。
 - 不因关键词命中而宣称确定根因；`summary.confidence` 仅在实例、失败节点、OBS 日志和表证据均完整时为 `evidence-backed`。
