@@ -1,8 +1,8 @@
 # I-01 最小可闭环 Demo —— 原子能力集（DataArts Studio 优先）
 
-> 依据：[运维场景整理.md](运维场景整理.md)（I-01 场景与执行链）+ [I-01-实现技术文档.md](I-01-实现技术文档.md)（完整规范）+ [I-01-原子能力梳理与拆分.md](I-01-原子能力梳理与拆分.md)（原子能力编号）
+> 依据：[1-运维场景总览.md](1-运维场景总览.md)（I-01 场景与执行链、KooCLI 7.2.12 实机复核差异）+ [0-huaweicloud-bigdata-openapi-koocli清单.md](0-huaweicloud-bigdata-openapi-koocli清单.md)（API 事实层与命名差异）+ `DataArts-Agent-Unified-KB/`（业务域 × 能力卡 × Operation 映射）
 >
-> 本文档与 [I-01-最小可闭环demo-原子能力集.md](I-01-最小可闭环demo-原子能力集.md)（MRS 版）并列，应用户要求将服务域切换为 DataArts Studio。目的不变：用最小一组原子能力跑通"输入 → 巡检 → 归一化 → 报告 → 路由"完整闭环。
+> 本文档原与 MRS 版并列；spec 精简后 MRS 版已移除，§10 对比表保留为历史参照。目的不变：用最小一组原子能力跑通"输入 → 巡检 → 归一化 → 报告 → 路由"完整闭环。
 
 ## 1. 什么叫"最小可闭环"
 
@@ -29,7 +29,7 @@
 | 执行通道 | **仅 KooCLI**（A3+A4） | B1 `ListFactoryTaskOverview` 与 B3 `ListFactoryJobInstancesByName` 均被 KooCLI 7.2.12 原生支持，无需 SDK/REST fallback。**关键：B2 `ListFactoryJobs` 不被 KooCLI 支持，因此必须由用户直接提供作业名，跳过 B2，才能保持单 KooCLI 通道。** |
 | 作业名来源 | **用户提供 `dataarts_job_names`**（可为空） | 作业没有"失败"状态，`ListFactoryTaskOverview` 只返回实例状态计数、不返回失败作业名，无法从总览反推需下钻的作业。跳过 B2 作业发现（KooCLI 不支持），由用户直接给作业名。为空时进入 overview-only 模式：B1 总览仍产出，fail>0 标覆盖不完整（exit 3），fail==0 覆盖完整（exit 0）。 |
 | 过滤维度 | **仅 `status=fail`** | "失败作业"是 I-01 的第一语义。`running-exception / manual-stop / pause / waiting / running` 等为同 API 的附加 status，属扩展。 |
-| Overview | **包含 B1** | B1 是 DataArts 巡检的第一步（[运维场景整理.md](运维场景整理.md) I-01 执行链 step 1），取实例状态总览（fail/success/running 等计数），产出 `summary.dataarts_task_overview`，体现 DataArts "总览 + 明细" 两步范式；单次 KooCLI 调用，成本极低。**B1 只给计数不给失败作业名**，作业名须由用户提供或 B2 发现。 |
+| Overview | **包含 B1** | B1 是 DataArts 巡检的第一步（[1-运维场景总览.md](1-运维场景总览.md) I-01 执行链 step 1），取实例状态总览（fail/success/running 等计数），产出 `summary.dataarts_task_overview`，体现 DataArts "总览 + 明细" 两步范式；单次 KooCLI 调用，成本极低。**B1 只给计数不给失败作业名**，作业名须由用户提供或 B2 发现。 |
 | 时间窗口 | **≤ 7 天** | B1 `query_days=all` 仅覆盖近 7 天；B3 窗口可达 1 个月。demo 限 ≤ 7 天使 overview 与实例口径一致，回避 §9.1 口径标注缺口。 |
 | 分页 | **单页安全模式** | 取第一页（B3 limit≤1000），total > 已取则标 truncated。不引入循环分页（G4），但保留截断显式标记，满足"不静默截断"。 |
 | 并发 | **串行** | 作业数少（用户给的 1–3 个），逐作业串行调 B3，无 fan-out，不需要 G5-G7。 |
@@ -39,7 +39,7 @@
 
 ## 3. 最小原子能力集
 
-共 **20 项**，按层分组。编号沿用 [I-01-原子能力梳理与拆分.md](I-01-原子能力梳理与拆分.md)。
+共 **20 项**，按层分组。编号沿用原 `I-01-原子能力梳理与拆分.md`（spec 精简后该文件已移除，编号体系在此冻结）。
 
 ### 3.1 凭证与安全门（5 项）
 
@@ -167,7 +167,7 @@ flowchart TD
 }
 ```
 
-- `workspace_id`：**必填**，用户直接提供，不得从 `ListWorkspaces` 推导（技术文档 §4.2）。
+- `workspace_id`：**DataArts demo 必填**。`config.py` 实际允许 `workspace_id` / `mrs_cluster_ids` / `cdm_cluster_ids` 三选一（至少一个源），本 demo 仅用 DataArts 故必填。用户直接提供，不得从 `ListWorkspaces` 推导（[1-运维场景总览.md](1-运维场景总览.md) §1.4.4）。
 - `dataarts_job_names`：**可为空**。为空时进入 overview-only 模式：B1 总览仍产出，fail>0 标覆盖不完整（exit 3），fail==0 覆盖完整（exit 0）。非空时给 1–3 个已知作业名走完整 B1→B3 闭环。
 - `mrs_cluster_ids`、`cdm_cluster_ids` 省略。
 - `long_running_ms` 可省（最小集仅查 `fail`，不做长运行判定）。
@@ -216,7 +216,9 @@ flowchart TD
 | 9 | 所有云操作为 GET，命令行/日志无写操作 | R0 |
 | 10 | `--plan`（若纳入 D5）不调云、exit 0 | 边界 |
 
-## 10. DataArts 版 vs MRS 版对比
+## 10. DataArts 版 vs MRS 版对比（历史参照）
+
+> MRS 版 spec 已随 spec 精简移除，本表保留为设计决策的历史参照，不指向现存文件。
 
 | 维度 | MRS 版 | DataArts 版（本文档） |
 |---|---|---|
@@ -255,9 +257,9 @@ DataArts 版多 1 项能力（B1）和 1 个必填输入（`dataarts_job_names`�
 
 ## 12. 落地建议
 
-1. **目录**：在现有 `scripts/` 下直接精简实现，不新建 demo 目录；用 `--executor=koocli` + DataArts 单 workspace 配置即可跑。若想隔离，可加 `scripts/inspect_dataarts_only.py` 薄入口复用现有 `common.py` 能力。
-2. **配置**：在 `templates/` 增加 `dataarts-only-demo.json`，只含 §7 字段，预填 1–3 个真实作业名。
-3. **窗口**：demo 配置 `end_ms - start_ms` 取 ≤ 604800000（7 天），回避 overview 口径标注缺口。
-4. **验证**：按 §9 的 10 条断言写最小冒烟脚本，真实环境跑一次即视为闭环成立。
+1. **目录**：实现位于 `huawei-cloud-bigdata-failed-job-inspection/scripts/`（入口 `inspect_failed_jobs.py`，公共能力在 `common/` 包，DataArts API 在 `api/dataarts/`，编排在 `inspectors/dataarts.py`）。用 `--executor=koocli` + DataArts 单 workspace 配置即可跑。若想隔离，可加 `inspect_dataarts_only.py` 薄入口复用现有 `common/` 能力。
+2. **配置**：模板目录 `huawei-cloud-bigdata-failed-job-inspection/templates/`，现有 `inspection-input.example.json`；增加 `dataarts-only-demo.json`，只含 §7 字段，预填 1–3 个真实作业名。
+3. **窗口**：demo 配置 `end_ms - start_ms` 取 ≤ 604800000（7 天），回避 overview 口径标注缺口。`config.py` 允许 ≤ 31 天。
+4. **验证**：按 §9 的 10 条断言写最小冒烟脚本，真实环境跑一次即视为闭环成立。现有测试在 `tests/test_inspector.py`（unittest，57 用例），mock `run_koocli`/`subprocess.run`，不触云。
 5. **边界**：demo 仍须遵守 R0——不引入任何写操作，`redact()` 覆盖所有日志输出。
-6. **B2 占位**：在 C1 编排中保留 B2 的调用位置但 raise "not supported in minimal mode"，便于后续扩展时直接接入。
+6. **B2 占位**：`api/dataarts/list_jobs.py` 已保留 B2 调用位置并 `raise NotImplementedError("B2 ListFactoryJobs — KooCLI unsupported, requires SDK/REST fallback")`，便于后续扩展时直接接入。
