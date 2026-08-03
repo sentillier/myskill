@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import io
 import os
 import subprocess
 import sys
@@ -13,13 +14,21 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from api.obs.show_object import parse_obs_uri
 from api.dataarts import input_output_tables
-from api.obs import show_object
+from api.obs import cat_object
+from api.obs.cat_object import parse_obs_uri
 from common.config import Config, validate_config
 from common.credentials import Credentials, load_credentials, redact, resolve_credentials
 from common.execution import Execution
 from common.koocli import run_koocli
+from common.obs_config import (
+    CredentialFingerprint,
+    ObsConfigError,
+    _grep_line,
+    _profile_identity,
+    ensure_obs_configuration,
+    remediation_command,
+)
 from diagnose_failed_job import diagnose, main
 from diagnosis import (
     classify_root_cause,
@@ -101,6 +110,32 @@ class TestCredentials(unittest.TestCase):
         self.assertEqual(source, "profile:demo")
         self.assertEqual(channels, {"koocli"})
 
+    @patch("common.credentials.profile_exists", return_value=True)
+    def test_explicit_profile_wins_over_environment(self, _profile):
+        creds, source, channels = resolve_credentials(
+            "demo",
+            env={
+                "HUAWEI_CLOUD_ACCESS_KEY_ID": "env-ak",
+                "HUAWEI_CLOUD_SECRET_ACCESS_KEY": "env-sk",
+            },
+        )
+        self.assertIsNone(creds)
+        self.assertEqual(source, "profile:demo")
+        self.assertEqual(channels, {"koocli"})
+
+    @patch("common.credentials.profile_exists", return_value=False)
+    def test_missing_explicit_profile_does_not_fall_back_to_environment(self, _profile):
+        creds, source, channels = resolve_credentials(
+            "missing",
+            env={
+                "HUAWEI_CLOUD_ACCESS_KEY_ID": "env-ak",
+                "HUAWEI_CLOUD_SECRET_ACCESS_KEY": "env-sk",
+            },
+        )
+        self.assertIsNone(creds)
+        self.assertEqual(source, "profile:missing")
+        self.assertEqual(channels, set())
+
     def test_redacts_values_and_assignments(self):
         creds = Credentials("ACCESS1234", "SECRET1234", "TOKEN1234")
         output = redact("ak=ACCESS1234 sk=SECRET1234 token=TOKEN1234", creds)
@@ -131,6 +166,179 @@ class TestKooCLI(unittest.TestCase):
                 "DGC", "StopJobInstance", [], region="r",
                 credentials=None, profile=None,
             )
+
+
+class TestObsConfiguration(unittest.TestCase):
+    def _write(self, directory: str, text: str) -> Path:
+        path = Path(directory) / ".obsutilconfig"
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def test_env_identity_matches_obs_config(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self._write(
+                directory,
+                "ak=active-ak\n"
+                "endpoint=https://OBS.CN-NORTH-4.MYHUAWEICLOUD.COM/\n",
+            )
+            identity = ensure_obs_configuration(
+                "cn-north-4",
+                Credentials("active-ak", "active-sk"),
+                None,
+                path=path,
+            )
+        self.assertEqual(identity, Credentials("active-ak", "active-sk"))
+
+    @patch("common.obs_config._profile_identity")
+    def test_profile_identity_matches_obs_config(self, profile_identity):
+        profile_identity.return_value = (
+            CredentialFingerprint("HPU", "1JM"),
+            "cn-east-3",
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = self._write(
+                directory,
+                "ak=HPU1234567891JM\n"
+                "endpoint=obs.cn-east-3.myhuaweicloud.com\n",
+            )
+            identity = ensure_obs_configuration(
+                "cn-east-3", None, "demo", path=path
+            )
+        self.assertIsNone(identity)
+
+    @patch("common.obs_config.subprocess.run")
+    def test_profile_show_accepts_masked_ak_and_masked_sk(self, mocked):
+        mocked.return_value = subprocess.CompletedProcess(
+            args=[],
+            returncode=0,
+            stdout=json.dumps({
+                "access-key": "HPU****1JM",
+                "secret-key": "****",
+                "region": "cn-east-3",
+            }),
+            stderr="",
+        )
+        fingerprint, region = _profile_identity("demo")
+        self.assertEqual(fingerprint, CredentialFingerprint("HPU", "1JM"))
+        self.assertEqual(region, "cn-east-3")
+        serialized = repr((fingerprint, region))
+        self.assertNotIn("****", serialized)
+
+    @patch("common.obs_config.subprocess.run")
+    def test_profile_show_rejects_unparseable_ak(self, mocked):
+        mocked.return_value = subprocess.CompletedProcess(
+            args=[],
+            returncode=0,
+            stdout=json.dumps({
+                "access-key": "fully-visible-ak",
+                "secret-key": "****",
+                "region": "cn-east-3",
+            }),
+            stderr="",
+        )
+        with self.assertRaisesRegex(ObsConfigError, "AK fingerprint"):
+            _profile_identity("demo")
+
+    @patch("common.obs_config.subprocess.run")
+    def test_profile_show_requires_configured_sk(self, mocked):
+        mocked.return_value = subprocess.CompletedProcess(
+            args=[],
+            returncode=0,
+            stdout=json.dumps({
+                "access-key": "HPU****1JM",
+                "secret-key": "",
+                "region": "cn-east-3",
+            }),
+            stderr="",
+        )
+        with self.assertRaisesRegex(ObsConfigError, "profile SK"):
+            _profile_identity("demo")
+
+    @patch(
+        "common.obs_config._profile_identity",
+        return_value=(CredentialFingerprint("HPU", "1JM"), "cn-north-4"),
+    )
+    def test_profile_region_mismatch_is_rejected(self, _profile_identity_mock):
+        with self.assertRaisesRegex(ObsConfigError, "region"):
+            ensure_obs_configuration(
+                "cn-east-3", None, "demo", path=Path("/not/read")
+            )
+
+    def test_region_mismatch_does_not_leak_credentials(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self._write(
+                directory,
+                "ak=active-ak\n"
+                "endpoint=obs.cn-east-3.myhuaweicloud.com\n",
+            )
+            with self.assertRaises(ObsConfigError) as raised:
+                ensure_obs_configuration(
+                    "cn-north-4",
+                    Credentials("active-ak", "active-sk"),
+                    None,
+                    path=path,
+                )
+        message = str(raised.exception)
+        self.assertIn("region", message)
+        self.assertNotIn("active-ak", message)
+        self.assertNotIn("active-sk", message)
+
+    def test_missing_obs_config_fails_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(ObsConfigError):
+                ensure_obs_configuration(
+                    "cn-north-4",
+                    Credentials("active-ak", "active-sk"),
+                    None,
+                    path=Path(directory) / "missing",
+                )
+
+    @patch("common.obs_config.subprocess.run")
+    def test_grep_uses_argument_array_without_shell(self, run):
+        run.return_value = subprocess.CompletedProcess(
+            args=[], returncode=0, stdout="ak=HPU1231JM\n", stderr=""
+        )
+        result = _grep_line(
+            Path("/tmp/example-obs-config"),
+            "^anchored$",
+            "AK fingerprint",
+        )
+        self.assertEqual(result, "ak=HPU1231JM")
+        self.assertEqual(
+            run.call_args.args[0],
+            [
+                "grep",
+                "-E",
+                "-i",
+                "-m",
+                "1",
+                "^anchored$",
+                "/tmp/example-obs-config",
+            ],
+        )
+        self.assertNotIn("shell", run.call_args.kwargs)
+
+    def test_ak_fingerprint_mismatch_fails_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self._write(
+                directory,
+                "ak=other-ak\n"
+                "endpoint=obs.cn-north-4.myhuaweicloud.com\n",
+            )
+            with self.assertRaisesRegex(ObsConfigError, "AK fingerprint"):
+                ensure_obs_configuration(
+                    "cn-north-4",
+                    Credentials("active-ak", "active-sk"),
+                    None,
+                    path=path,
+                )
+
+    def test_remediation_command(self):
+        self.assertEqual(
+            remediation_command("cn-east-3"),
+            "hcloud OBS config -i=你的AK -k=你的SK "
+            "-e=obs.cn-east-3.myhuaweicloud.com",
+        )
 
 
 class TestDiagnosisLogic(unittest.TestCase):
@@ -198,13 +406,49 @@ class TestDiagnosisLogic(unittest.TestCase):
         self.assertFalse(execution.ok)
 
     def test_invalid_log_path_does_not_call_cloud(self):
-        with patch("api.obs.show_object.run_koocli") as run:
-            body, execution = show_object.call(
-                config(), "https://bucket/log", Credentials("ak", "sk"), None
+        with patch("api.obs.cat_object.subprocess.run") as run:
+            body, execution = cat_object.call(
+                "https://bucket/log", Credentials("ak", "sk")
             )
         run.assert_not_called()
         self.assertEqual(body, "")
         self.assertFalse(execution.ok)
+
+    @patch("api.obs.cat_object.subprocess.run")
+    def test_obs_cat_uses_exact_argument_array_without_profile(self, run):
+        run.return_value = subprocess.CompletedProcess(
+            args=[],
+            returncode=0,
+            stdout="ERROR example",
+            stderr="",
+        )
+        body, execution = cat_object.call(
+            "obs://bucket/path/error.log", Credentials("ak", "sk")
+        )
+        self.assertEqual(body, "ERROR example")
+        self.assertTrue(execution.ok)
+        self.assertEqual(
+            run.call_args.args[0],
+            ["hcloud", "OBS", "cat", "obs://bucket/path/error.log"],
+        )
+        self.assertNotIn("shell", run.call_args.kwargs)
+
+    @patch("api.obs.cat_object.subprocess.run")
+    def test_obs_cat_failure_redacts_credentials(self, run):
+        run.return_value = subprocess.CompletedProcess(
+            args=[],
+            returncode=1,
+            stdout="",
+            stderr="request failed for active-ak and active-sk",
+        )
+        body, execution = cat_object.call(
+            "obs://bucket/path/error.log",
+            Credentials("active-ak", "active-sk"),
+        )
+        self.assertEqual(body, "")
+        self.assertFalse(execution.ok)
+        self.assertNotIn("active-ak", execution.error)
+        self.assertNotIn("active-sk", execution.error)
 
 
 class TestOrchestration(unittest.TestCase):
@@ -215,7 +459,7 @@ class TestOrchestration(unittest.TestCase):
         b8.return_value = (INSTANCE, Execution("DGC.ShowJobInstance", True, 1))
         b11.return_value = (
             "ParseException: syntax error near FROM",
-            Execution("OBS.ShowObject", True, 1),
+            Execution("hcloud OBS cat", True, 1),
         )
         b10.return_value = (
             TABLES, False,
@@ -229,6 +473,9 @@ class TestOrchestration(unittest.TestCase):
         self.assertEqual(report["service_boundary"], "DLI")
         self.assertEqual(report["write_actions_executed"], [])
         self.assertEqual(len(report["affected_objects"]), 2)
+        self.assertTrue(any(
+            item["source"] == "hcloud OBS cat" for item in report["evidence"]
+        ))
         serialized = json.dumps(report)
         self.assertNotIn("ak", serialized)
         self.assertNotIn("sk", serialized)
@@ -239,7 +486,7 @@ class TestOrchestration(unittest.TestCase):
     def test_failed_table_evidence_is_partial(self, b8, b11, b10):
         b8.return_value = (INSTANCE, Execution("DGC.ShowJobInstance", True, 1))
         b11.return_value = (
-            "syntax error", Execution("OBS.ShowObject", True, 1)
+            "syntax error", Execution("hcloud OBS cat", True, 1)
         )
         b10.return_value = (
             [], False,
@@ -274,8 +521,9 @@ class TestCLI(unittest.TestCase):
         }), encoding="utf-8")
         return path
 
+    @patch("diagnose_failed_job.ensure_obs_configuration")
     @patch("diagnose_failed_job.resolve_credentials")
-    def test_plan_does_not_check_credentials(self, resolve):
+    def test_plan_does_not_check_credentials(self, resolve, ensure_obs):
         with tempfile.TemporaryDirectory() as directory:
             path = self._write_config(directory)
             output = Path(directory) / "plan.json"
@@ -284,13 +532,16 @@ class TestCLI(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(document["cloud_calls_executed"], [])
         resolve.assert_not_called()
+        ensure_obs.assert_not_called()
 
+    @patch("diagnose_failed_job.ensure_obs_configuration")
     @patch("diagnose_failed_job.resolve_credentials", return_value=(None, "missing", set()))
-    def test_missing_credentials_exit_2(self, _resolve):
+    def test_missing_credentials_exit_2(self, _resolve, ensure_obs):
         with tempfile.TemporaryDirectory() as directory:
             path = self._write_config(directory)
             code = main(["--config", str(path)])
         self.assertEqual(code, 2)
+        ensure_obs.assert_not_called()
 
     def test_invalid_config_exit_2(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -299,9 +550,13 @@ class TestCLI(unittest.TestCase):
             code = main(["--config", str(path), "--plan"])
         self.assertEqual(code, 2)
 
+    @patch(
+        "diagnose_failed_job.ensure_obs_configuration",
+        return_value=Credentials("a", "s"),
+    )
     @patch("diagnose_failed_job.resolve_credentials", return_value=(Credentials("a", "s"), "env", {"koocli"}))
     @patch("diagnose_failed_job.diagnose")
-    def test_complete_diagnosis_exit_0(self, diagnose_mock, _resolve):
+    def test_complete_diagnosis_exit_0(self, diagnose_mock, _resolve, ensure_obs):
         diagnose_mock.return_value = ({"complete": True}, True)
         with tempfile.TemporaryDirectory() as directory:
             path = self._write_config(directory)
@@ -310,15 +565,72 @@ class TestCLI(unittest.TestCase):
             document = json.loads(output.read_text(encoding="utf-8"))
         self.assertEqual(code, 0)
         self.assertTrue(document["complete"])
+        ensure_obs.assert_called_once()
+        self.assertEqual(
+            diagnose_mock.call_args.kwargs["redaction_credentials"],
+            Credentials("a", "s"),
+        )
 
+    @patch("diagnose_failed_job.ensure_obs_configuration", return_value=None)
+    @patch(
+        "diagnose_failed_job.resolve_credentials",
+        return_value=(None, "profile:demo", {"koocli"}),
+    )
+    @patch("diagnose_failed_job.diagnose")
+    def test_masked_profile_diagnosis_can_continue(
+        self, diagnose_mock, _resolve, ensure_obs
+    ):
+        diagnose_mock.return_value = ({"complete": True}, True)
+        with tempfile.TemporaryDirectory() as directory:
+            path = self._write_config(directory)
+            code = main(["--config", str(path), "--profile", "demo"])
+        self.assertEqual(code, 0)
+        ensure_obs.assert_called_once()
+        self.assertEqual(diagnose_mock.call_args.args[1:], (None, "demo"))
+        self.assertIsNone(
+            diagnose_mock.call_args.kwargs["redaction_credentials"]
+        )
+
+    @patch(
+        "diagnose_failed_job.ensure_obs_configuration",
+        return_value=Credentials("a", "s"),
+    )
     @patch("diagnose_failed_job.resolve_credentials", return_value=(Credentials("a", "s"), "env", {"koocli"}))
     @patch("diagnose_failed_job.diagnose")
-    def test_partial_diagnosis_exit_3(self, diagnose_mock, _resolve):
+    def test_partial_diagnosis_exit_3(self, diagnose_mock, _resolve, _ensure):
         diagnose_mock.return_value = ({"complete": False}, False)
         with tempfile.TemporaryDirectory() as directory:
             path = self._write_config(directory)
             code = main(["--config", str(path)])
         self.assertEqual(code, 3)
+
+    @patch("diagnose_failed_job.diagnose")
+    @patch(
+        "diagnose_failed_job.ensure_obs_configuration",
+        side_effect=ObsConfigError(("AK fingerprint", "region")),
+    )
+    @patch(
+        "diagnose_failed_job.resolve_credentials",
+        return_value=(Credentials("secret-ak", "secret-sk"), "env", {"koocli"}),
+    )
+    def test_obs_mismatch_exit_2_without_cloud_calls(
+        self, _resolve, _ensure, diagnose_mock
+    ):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self._write_config(directory)
+            stderr = io.StringIO()
+            with patch("sys.stderr", stderr):
+                code = main(["--config", str(path)])
+        self.assertEqual(code, 2)
+        diagnose_mock.assert_not_called()
+        message = stderr.getvalue()
+        self.assertIn(
+            "hcloud OBS config -i=你的AK -k=你的SK "
+            "-e=obs.r.myhuaweicloud.com",
+            message,
+        )
+        self.assertNotIn("secret-ak", message)
+        self.assertNotIn("secret-sk", message)
 
 
 if __name__ == "__main__":
