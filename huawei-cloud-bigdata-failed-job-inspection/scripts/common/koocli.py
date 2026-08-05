@@ -2,6 +2,7 @@
 
 拼 `hcloud <Service> <Operation> --cli-output=json`，subprocess 跑，解析 JSON。
 AK/SK/token 通过子进程 env 传递，不在命令行暴露。
+profile-only 路径（creds is None）通过 profile_name 参数传 --cli-profile。
 """
 from __future__ import annotations
 
@@ -32,10 +33,12 @@ def hcloud_environment(creds: Credentials | None, extra: dict[str, str] | None =
     return env
 
 
-def _profile_arg(creds: Credentials | None) -> list[str]:
-    """若凭证来自 profile，返回 --cli-profile=<name> 参数。"""
+def _profile_arg(creds: Credentials | None, profile_name: str | None = None) -> list[str]:
+    """若凭证来自 profile 或显式指定 profile_name，返回 --cli-profile=<name> 参数。"""
     if creds is not None and creds.source.startswith("profile:"):
         return [f"--cli-profile={creds.source.split(':', 1)[1]}"]
+    if profile_name:
+        return [f"--cli-profile={profile_name}"]
     return []
 
 
@@ -44,13 +47,15 @@ def run_koocli(
     creds: Credentials | None,
     timeout: int = DEFAULT_TIMEOUT,
     region: str | None = None,
+    profile_name: str | None = None,
 ) -> dict[str, Any]:
     """A3: 执行 hcloud 子进程，返回解析后的 JSON dict。
 
     raises RuntimeError(redacted) on 非零退出/超时/JSON 解析失败。
+    profile_name 用于 creds is None 的 profile-only 路径。
     """
     cmd = ["hcloud"] + list(args) + ["--cli-output=json"]
-    cmd += _profile_arg(creds)
+    cmd += _profile_arg(creds, profile_name)
     if region:
         cmd += [f"--cli-region={region}"]
     env = hcloud_environment(creds)

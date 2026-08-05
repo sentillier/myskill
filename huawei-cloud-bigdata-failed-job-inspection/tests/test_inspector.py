@@ -11,7 +11,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import patch, Mock
+import unittest.mock as mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
@@ -92,6 +93,32 @@ class TestProfileCredentials(unittest.TestCase):
         import subprocess
         mock_run.side_effect = subprocess.TimeoutExpired(cmd="hcloud", timeout=10)
         self.assertFalse(profile_exists("slow"))
+
+
+class TestKoocliProfileName(unittest.TestCase):
+    @mock.patch("common.koocli.subprocess.run")
+    def test_run_koocli_with_profile_name_when_creds_none(self, mock_run):
+        from common.koocli import run_koocli
+        mock_run.return_value = mock.Mock(returncode=0, stdout="{}", stderr="")
+        run_koocli(["DataArtsStudio", "ListFactoryTaskOverview"], creds=None,
+                   region="cn-east-3", profile_name="mb")
+        cmd = mock_run.call_args[0][0]
+        self.assertIn("--cli-profile=mb", cmd)
+
+    @mock.patch("common.koocli.subprocess.run")
+    def test_run_koocli_no_profile_arg_when_both_none(self, mock_run):
+        from common.koocli import run_koocli
+        mock_run.return_value = mock.Mock(returncode=0, stdout="{}", stderr="")
+        run_koocli(["DataArtsStudio", "ListFactoryTaskOverview"], creds=None,
+                   region="cn-east-3", profile_name=None)
+        cmd = mock_run.call_args[0][0]
+        self.assertFalse(any(a.startswith("--cli-profile") for a in cmd))
+
+    def test_hcloud_environment_no_injection_when_creds_none(self):
+        from common.koocli import hcloud_environment
+        env = hcloud_environment(None)
+        self.assertNotIn("HUAWEICLOUD_SDK_AK", env)
+        self.assertNotIn("HUAWEICLOUD_SDK_SK", env)
 
 
 class TestResolveCredentials(unittest.TestCase):
