@@ -657,6 +657,27 @@ class TestC1DataArtsInspect(unittest.TestCase):
                    "end_time_ms","end_time_asia_shanghai","duration_ms","diagnosis_route"}
         self.assertEqual(set(result["anomalies"][0].keys()), allowed)
 
+    @mock.patch("inspectors.dataarts.B1.call")
+    @mock.patch("inspectors.dataarts.B3.call")
+    def test_record_id_not_plan_time_fallback(self, mock_b3, mock_b1):
+        from inspectors.dataarts import inspect
+        from common.config import Config
+        mock_b1.return_value = ({"fail": 1, "success": 0}, mock.Mock(incomplete=False))
+        mock_b3.return_value = (
+            [{"plan_time": 1785081600000, "start_time": 1785081600000, "end_time": 1785081700000}],
+            mock.Mock(incomplete=False),
+            False,
+        )
+        config = Config(
+            region="cn-east-3", project_id="p", workspace_id="ws",
+            dataarts_job_names=["job-a"], start_ms=1785081600000, end_ms=1785168000000,
+        )
+        result = inspect(config, "koocli", mock.Mock(), [],
+                         available_channels={"koocli"})
+        anomalies = result["anomalies"]
+        self.assertEqual(len(anomalies), 1)
+        self.assertEqual(anomalies[0]["record_id"], "")
+
 
 if __name__ == "__main__":
     unittest.main()

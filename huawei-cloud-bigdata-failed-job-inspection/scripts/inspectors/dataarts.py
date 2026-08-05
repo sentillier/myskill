@@ -95,7 +95,7 @@ def inspect(
             if not isinstance(rec, dict):
                 continue
             start, end = _instance_times(rec)
-            record_id = value(rec, "instance_id", "id", "instanceId", "plan_time", default="")
+            record_id = value(rec, "instance_id", "id", "instanceId", default="")
             anomalies.append(anomaly(
                 service=SERVICE,
                 resource_scope=config.workspace_id,
