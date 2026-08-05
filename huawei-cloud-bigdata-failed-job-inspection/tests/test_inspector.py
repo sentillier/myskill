@@ -678,6 +678,62 @@ class TestC1DataArtsInspect(unittest.TestCase):
         self.assertEqual(len(anomalies), 1)
         self.assertEqual(anomalies[0]["record_id"], "")
 
+    @mock.patch("inspectors.dataarts.B1.call")
+    @mock.patch("inspectors.dataarts.B2.call")
+    @mock.patch("inspectors.dataarts.B3.call")
+    def test_no_job_names_fail_positive_triggers_b2(self, mock_b3, mock_b2, mock_b1):
+        from inspectors.dataarts import inspect
+        from common.config import Config
+        from common.credentials import Credentials
+        mock_b1.return_value = ({"fail": 5, "success": 10}, mock.Mock(incomplete=False))
+        mock_b2.return_value = (["job-x", "job-y"], mock.Mock(incomplete=False), False)
+        mock_b3.return_value = ([], mock.Mock(incomplete=False), False)
+        creds = Credentials(ak="AK", sk="SK", source="env")
+        config = Config(
+            region="cn-east-3", project_id="p", workspace_id="ws",
+            start_ms=1785081600000, end_ms=1785168000000,
+        )
+        with mock.patch.dict(os.environ, {"I01_YES": "1"}):
+            result = inspect(config, "auto", creds, [],
+                             available_channels={"koocli", "sdk", "api"},
+                             cred_source="env")
+        self.assertTrue(mock_b2.called)
+        self.assertEqual(result["incomplete_sources"], [])
+
+    @mock.patch("inspectors.dataarts.B1.call")
+    @mock.patch("inspectors.dataarts.B2.call")
+    def test_b2_returns_empty_marks_incomplete(self, mock_b2, mock_b1):
+        from inspectors.dataarts import inspect
+        from common.config import Config
+        from common.credentials import Credentials
+        mock_b1.return_value = ({"fail": 5, "success": 10}, mock.Mock(incomplete=False))
+        mock_b2.return_value = ([], mock.Mock(incomplete=False), False)
+        creds = Credentials(ak="AK", sk="SK", source="env")
+        config = Config(
+            region="cn-east-3", project_id="p", workspace_id="ws",
+            start_ms=1785081600000, end_ms=1785168000000,
+        )
+        result = inspect(config, "auto", creds, [],
+                         available_channels={"koocli", "sdk", "api"},
+                         cred_source="env")
+        self.assertIn("dataarts:ws:fail_without_job_names", result["incomplete_sources"])
+
+    @mock.patch("inspectors.dataarts.B1.call")
+    @mock.patch("inspectors.dataarts.B2.call")
+    def test_b2_skipped_when_profile_only(self, mock_b2, mock_b1):
+        from inspectors.dataarts import inspect
+        from common.config import Config
+        mock_b1.return_value = ({"fail": 5, "success": 10}, mock.Mock(incomplete=False))
+        config = Config(
+            region="cn-east-3", project_id="p", workspace_id="ws",
+            start_ms=1785081600000, end_ms=1785168000000,
+        )
+        result = inspect(config, "auto", None, [],
+                         available_channels={"koocli"},
+                         cred_source="profile:mb")
+        self.assertFalse(mock_b2.called)
+        self.assertIn("dataarts:ws:fail_without_job_names", result["incomplete_sources"])
+
 
 if __name__ == "__main__":
     unittest.main()
