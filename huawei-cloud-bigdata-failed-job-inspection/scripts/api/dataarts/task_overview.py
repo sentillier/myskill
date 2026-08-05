@@ -37,14 +37,14 @@ def _query_days(config: Config) -> str:
     return "today" if (config.end_ms - config.start_ms) <= QUERY_DAYS_THRESHOLD_MS else "all"
 
 
-def _koocli_fn(config: Config, creds: Credentials) -> Any:
+def _koocli_fn(config: Config, creds: Credentials, profile_name: str | None = None) -> Any:
     args = [
         SERVICE, OPERATION,
         f"--workspace={config.workspace_id}",
         f"--query_days={_query_days(config)}",
         "--is_own=false",
     ]
-    return run_koocli(args, creds, region=config.region)
+    return run_koocli(args, creds, region=config.region, profile_name=profile_name)
 
 
 def _extract_overview(raw: Any) -> dict[str, int]:
@@ -76,11 +76,12 @@ def call(
     creds: Credentials,
     execution: list[ExecutionMeta],
     available_channels: set[str] | None = None,
+    profile_name: str | None = None,
 ) -> tuple[dict[str, int], ExecutionMeta]:
     """B1: 取实例状态总览计数。返回 (overview, meta)。不返回失败作业名。"""
     payload, meta = execute_with_fallback(
         OPERATION, executor, creds,
-        koocli_fn=lambda: _koocli_fn(config, creds),
+        koocli_fn=lambda: _koocli_fn(config, creds, profile_name),
         available_channels=available_channels,
     )
     execution.append(meta)
