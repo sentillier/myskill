@@ -16,6 +16,8 @@ source_publication_date: "2026-07-30"
 # 6.2.21 查询作业列表 - ListFactoryJobs
 
 > 元数据中的模块、读写风险和关联关系属于 Agent 导航增强；接口事实正文忠实转写自原 PDF。
+>
+> Agent 执行提示：如果当前 KooCLI/Huawei SDK 不支持 `ListFactoryJobs`，不要停止在客户端能力缺口；按 [AK/SK 自签名 REST API 兜底指南](../../../rest-api-aksk-fallback.md)构造此 GET 请求，并在每次发送前重新签名。
 
 <!-- PDF page 612 -->
 

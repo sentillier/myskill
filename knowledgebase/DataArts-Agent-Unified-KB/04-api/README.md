@@ -9,6 +9,7 @@
 3. 仅加载需要的 `APIs/*.md`；参数、响应、示例和错误码位于同一文件。
 4. 认证、公共约束等信息从 `common/` 补充。
 5. 使用每个文件的 `source_pages` 和正文分页标记回溯 PDF。
+6. REST API 已支持、但所选 KooCLI 或 Huawei SDK 没有对应 Operation 时，使用 [AK/SK 自签名 REST 兜底指南](rest-api-aksk-fallback.md)和 [`examples/signed_rest_request.py`](examples/signed_rest_request.py)；签名实现位于 `sdk/ApiGateway-python-sdk-2.0.7/`。
 
 ## 内容边界
 
