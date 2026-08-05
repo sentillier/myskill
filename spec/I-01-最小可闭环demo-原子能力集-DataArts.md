@@ -26,8 +26,8 @@
 | 决策点 | 选择 | 理由 |
 |---|---|---|
 | 服务 | **仅 DataArts Studio** | 用户指定优先。DataArts 作业本身没有"失败"状态，只有实例失败；"失败作业"由失败实例反推。两步模式 `ListFactoryTaskOverview`（取实例状态总览）→ `ListFactoryJobInstancesByName --status=fail`（拉失败实例，按 job_name 聚合反推失败作业）能体现 I-01 "发现 + 归一化 + 路由" 的核心编排能力。 |
-| 执行通道 | **仅 KooCLI**（A3+A4） | B1 `ListFactoryTaskOverview` 与 B3 `ListFactoryJobInstancesByName` 均被 KooCLI 7.2.12 原生支持，无需 SDK/REST fallback。**关键：B2 `ListFactoryJobs` 不被 KooCLI 支持，因此必须由用户直接提供作业名，跳过 B2，才能保持单 KooCLI 通道。** |
-| 作业名来源 | **用户提供 `dataarts_job_names`**（可为空） | 作业没有"失败"状态，`ListFactoryTaskOverview` 只返回实例状态计数、不返回失败作业名，无法从总览反推需下钻的作业。跳过 B2 作业发现（KooCLI 不支持），由用户直接给作业名。为空时进入 overview-only 模式：B1 总览仍产出，fail>0 标覆盖不完整（exit 3），fail==0 覆盖完整（exit 0）。 |
+| 执行通道 | **仅 KooCLI**（A3+A4） | B1 `ListFactoryTaskOverview` 与 B3 `ListFactoryJobInstancesByName` 均被 KooCLI 7.2.12 原生支持。B2 作业发现可通过 v2 `ListFactoryJobs` REST 签名实现（见 §13），**但最小 demo 仍由用户直接提供作业名**：B2 的价值是"作业名自动发现"，而 I-01 最小闭环的语义是"由失败实例反推失败作业"——作业名是输入条件，不是闭环必须产物。纳入 B2 会新增 REST 签名通道、ApiGateway SDK 依赖、`requests` 依赖、分页编排等复杂度，与"裁掉一切非必需"的最小判据相悖。B2 作为 §11 扩展路径第一档保留。 |
+| 作业名来源 | **用户提供 `dataarts_job_names`**（可为空） | 作业没有"失败"状态，`ListFactoryTaskOverview` 只返回实例状态计数、不返回失败作业名，无法从总览反推需下钻的作业。最小 demo 不走 B2 作业发现（虽 v2 `ListFactoryJobs` REST 签名可用，见 §13，但会引入 REST 签名通道与 ApiGateway SDK 依赖），由用户直接给作业名。为空时进入 overview-only 模式：B1 总览仍产出，fail>0 标覆盖不完整（exit 3），fail==0 覆盖完整（exit 0）。 |
 | 过滤维度 | **仅 `status=fail`** | "失败作业"是 I-01 的第一语义。`running-exception / manual-stop / pause / waiting / running` 等为同 API 的附加 status，属扩展。 |
 | Overview | **包含 B1** | B1 是 DataArts 巡检的第一步（[1-运维场景总览.md](1-运维场景总览.md) I-01 执行链 step 1），取实例状态总览（fail/success/running 等计数），产出 `summary.dataarts_task_overview`，体现 DataArts "总览 + 明细" 两步范式；单次 KooCLI 调用，成本极低。**B1 只给计数不给失败作业名**，作业名须由用户提供或 B2 发现。 |
 | 时间窗口 | **≤ 7 天** | B1 `query_days=all` 仅覆盖近 7 天；B3 窗口可达 1 个月。demo 限 ≤ 7 天使 overview 与实例口径一致，回避 §9.1 口径标注缺口。 |
@@ -111,7 +111,7 @@ F1  G2  G3
 |---|---|---|
 | A5 SDK 响应归一化 | 基础设施 | 不走 SDK 通道。 |
 | A6-A11 endpoint 校验/解析/规范化/HMAC 签名/REST GET | 基础设施 | 不走签名 REST 通道。 |
-| B2 DataArts 作业发现 | 业务原子 | KooCLI 不支持；用户直接提供作业名，跳过此步以保单通道。**这是 DataArts 最小集的关键裁剪——若未来要做"作业名自动发现"，必须引入 SDK 或 REST 通道，最小集不再成立。** |
+| B2 DataArts 作业发现 | 业务原子 | KooCLI 7.2.12 不支持 `DataArtsStudio.ListFactoryJobs`；`DGC.ListJobs`（v1）KooCLI 可用但分页不可用（offset>0 返 0，单页上限 1000）。v2 `ListFactoryJobs` REST 签名（ApiGateway SDK）可用且分页正常（offset=page_num，全量 3633 个 SCHEDULING 作业可拉完），但需引入 REST 签名通道 + ApiGateway SDK + `requests` 依赖。最小集由用户直接提供作业名。**B2 作为 §11 扩展路径第一档：纳入后 `dataarts_job_names` 可选，自动发现作业名再走 B3。实现方案见 §13。** |
 | B4-B7 MRS/CDM 业务原子 | 业务原子 | 不巡 MRS/CDM。 |
 | C2 C3 MRS/CDM 编排 | 编排层 | 不巡 MRS/CDM。 |
 | G1 profile 配置命令封装 | 基础设施 | 用户直接用 `hcloud configure set` 配 profile，demo 不封装该命令。 |
@@ -135,7 +135,16 @@ flowchart TD
     B1 --> A3a[A3 KooCLI 执行]
     A3a --> A4a[A4 环境注入]
     A4a --> Ov[overview 实例计数]
-    C1 --> B3[B3 ListFactoryJobInstancesByName<br/>×job --status=fail 拉失败实例]
+    Ov --> CheckFail{fail > 0?}
+    CheckFail -- fail==0 --> ShortCircuit[exit 0 overview-only]
+    CheckFail -- fail>0 --> HasNames{dataarts_job_names 非空?}
+    HasNames -- 是 --> B3[B3 ListFactoryJobInstancesByName<br/>×job --status=fail 拉失败实例]
+    HasNames -- 否 --> B2Gate{AK/SK + api 通道?}
+    B2Gate -- 不满足 --> Exit3a[exit 3 fail_without_job_names]
+    B2Gate -- 满足 --> B2[B2 ListFactoryJobs REST 签名<br/>三重筛选 → fail jobname 清单]
+    B2 --> Prompt[打印清单 + 预估耗时<br/>提示是否进入 B3]
+    Prompt -- 确认 --> B3
+    Prompt -- 拒绝 --> Exit3b[exit 3 fail_without_job_names]
     B3 --> A3b[A3 KooCLI 执行]
     A3b --> A4b[A4 环境注入]
     A4b --> Ri[失败实例记录列表]
@@ -207,7 +216,7 @@ flowchart TD
 |---|---|---|
 | 1 | 凭证缺失 → exit 2，不调云 | 判据 1 |
 | 2 | 配置缺 `workspace_id` / 时间窗非法 → exit 2 | 判据 1 |
-| 3 | `dataarts_job_names` 为空且 B1 fail>0 → exit 3 标 `fail_without_job_names`；为空且 fail==0 → exit 0 overview-only | 判据 1、4 |
+| 3 | `dataarts_job_names` 为空且 B1 fail>0 → 走 B2 自动发现（三重筛选 `job_type=BATCH` + `status=SCHEDULING` + `last_instance_status=fail` 直接产出 fail jobname 清单作为中间结果），打印清单 + 预估耗时，提示用户是否进入 B3 对这些 jobname 在指定时间窗内查 `ListFactoryJobInstances`；用户确认 → 走 B3；用户拒绝或 AK/SK 不可用 → exit 3 标 `fail_without_job_names`；为空且 fail==0 → exit 0 overview-only | 判据 1、4 |
 | 4 | 真实环境跑通 → exit 0，`anomalies` 含真实 fail 实例 | 判据 2、3 |
 | 5 | `anomalies` 每条仅含 allowlist 字段，无 AK/SK/Token/原始 payload | 判据 3、R0 |
 | 6 | `summary.dataarts_task_overview` 与 B1 返回一致 | 判据 3 |
@@ -229,10 +238,10 @@ flowchart TD
 | overview 段 | 无 | 有（`dataarts_task_overview`） |
 | 时间窗口约束 | 无特殊 | 建议 ≤ 7 天（overview 口径） |
 | 原子能力数 | 17 | 20（多 B1、G2、G3） |
-| 关键裁剪 | — | B2（KooCLI 不支持，靠用户提供作业名绕过） |
+| 关键裁剪 | — | B2（KooCLI 不支持 ListFactoryJobs；DGC.ListJobs 分页不可用；v2 REST 签名可用但引入签名通道+SDK 依赖，最小集由用户提供作业名绕过） |
 | 闭环步数 | 1 次 API | 1 + N 次 API（1 overview + N 作业×实例） |
 
-DataArts 版多 1 项能力（B1）和 1 个必填输入（`dataarts_job_names`），但能体现 DataArts 独有的"取实例总览 → 拉失败实例反推失败作业"两步范式，且 `summary.dataarts_task_overview` 让输出更丰富。核心权衡是 **B2 的裁剪**：KooCLI 不支持 `ListFactoryJobs`，且 B1 只给实例计数不给失败作业名，必须由用户提供作业名才能保持单通道最小集。
+DataArts 版多 1 项能力（B1）和 1 个必填输入（`dataarts_job_names`），但能体现 DataArts 独有的"取实例总览 → 拉失败实例反推失败作业"两步范式，且 `summary.dataarts_task_overview` 让输出更丰富。核心权衡是 **B2 的裁剪**：KooCLI 不支持 `ListFactoryJobs`，`DGC.ListJobs` 分页不可用，v2 REST 签名可用但引入签名通道+SDK 依赖；B1 只给实例计数不给失败作业名，最小集由用户提供作业名以保单 KooCLI 通道。
 
 ## 11. 从最小到全量的扩展路径
 
@@ -246,7 +255,7 @@ DataArts 版多 1 项能力（B1）和 1 个必填输入（`dataarts_job_names`�
   ├─ +长运行判定（D3 age ≥ long_running_ms for running/waiting）
   │     → 覆盖长运行/长等待
   ├─ +A6-A11 签名 REST 通道 → 双通道 fallback（KooCLI→REST），去 SDK 依赖
-  ├─ +B2 作业发现（需 SDK 或 REST 通道）→ dataarts_job_names 可选
+  ├─ +B2 作业发现（v2 ListFactoryJobs REST 签名，见 §13）→ dataarts_job_names 可选
   ├─ +B4 B5 B6 B7 + C2 C3 → 增 MRS + CDM 巡检
   ├─ +G1 profile 配置命令封装 → 用户无需手敲 hcloud configure set
   ├─ +G4 循环分页 → 去单页截断风险
@@ -262,4 +271,345 @@ DataArts 版多 1 项能力（B1）和 1 个必填输入（`dataarts_job_names`�
 3. **窗口**：demo 配置 `end_ms - start_ms` 取 ≤ 604800000（7 天），回避 overview 口径标注缺口。`config.py` 允许 ≤ 31 天。
 4. **验证**：按 §9 的 10 条断言写最小冒烟脚本，真实环境跑一次即视为闭环成立。现有测试在 `tests/test_inspector.py`（unittest，57 用例），mock `run_koocli`/`subprocess.run`，不触云。
 5. **边界**：demo 仍须遵守 R0——不引入任何写操作，`redact()` 覆盖所有日志输出。
-6. **B2 占位**：`api/dataarts/list_jobs.py` 已保留 B2 调用位置并 `raise NotImplementedError("B2 ListFactoryJobs — KooCLI unsupported, requires SDK/REST fallback")`，便于后续扩展时直接接入。
+6. **B2 占位**：`api/dataarts/list_jobs.py` 已保留 B2 调用位置并 `raise NotImplementedError("B2 ListFactoryJobs — KooCLI unsupported, requires SDK/REST fallback")`。该 stub 基于 `DataArtsStudio.ListFactoryJobs`（v2，KooCLI 不支持）；实际落地走 v2 `ListFactoryJobs` REST 签名（ApiGateway SDK，KooCLI 7.2.12 不支持该 operation 但 REST 可用且分页正常），实现方案见 §13。
+
+## 13. B2 作业发现实现方案（v2 `ListFactoryJobs` REST 签名）
+
+### 13.1 流程定义
+
+B2 是 I-01 的作业发现环节，**直接产出 fail jobname 清单作为中间结果**，不直接进入 B3：
+
+```text
+B2: v2 ListFactoryJobs REST 签名
+    ├─ 筛选 job_type=BATCH
+    ├─ 筛选 status=SCHEDULING
+    └─ 筛选 last_instance_status=fail
+    → 产出 fail jobname 清单（中间结果）
+    → 打印清单 + 预估耗时
+    → 提示用户是否进入 B3（对这些 jobname 在指定时间窗内查 ListFactoryJobInstances）
+```
+
+**三重筛选的语义**：
+- `job_type=BATCH`：只看批处理作业（实时作业不适用 I-01 失败巡检）。
+- `status=SCHEDULING`：只看正在调度的作业（STOPPED/PAUSED 不自动触发新实例）。
+- `last_instance_status=fail`：**只看最近一次实例失败的作业**——这是预筛关键，将 B3 调用数从全量 SCHEDULING（3637）压缩到 fail 子集（实测 41），避免对 3600+ 作业全量跑 B3 触发限流。
+
+**`last_instance_status` 字段**：v2 `ListFactoryJobs` 响应中**条件存在**——仅当作业有过至少一次实例时返回。实测 3637 个 SCHEDULING 作业中 3631 有此字段、6 个缺失（从未运行的作业）。字段缺失的作业不可能是 fail，安全跳过。
+
+### 13.2 选型修正
+
+B2 作业发现经历三轮实测选型，最终定为 **v2 `ListFactoryJobs` REST 签名**：
+
+| 方案 | 路径 | 通道 | 分页 | 实测结论 |
+|---|---|---|---|---|
+| 原 stub | `/v2/{project_id}/factory/jobs` | KooCLI `DataArtsStudio.ListFactoryJobs` | — | KooCLI 7.2.12 不支持该 operation |
+| 方案 A | `/v1/{project_id}/jobs` | KooCLI `DGC.ListJobs` | **不可用**（offset>0 返 0） | 单页最多 1000 作业名，total 6466 无法全量拉取 |
+| **方案 B（选定）** | `/v2/{project_id}/factory/jobs` | **REST 签名**（ApiGateway SDK） | **可用**（offset=page_num, 步长=1） | 全量 3637 个 SCHEDULING 作业，4 页拉完 |
+
+方案 B 依据：v2 API 规范 [listfactoryjobs-6-2-21.md](../knowledgebase/DataArts-Agent-Unified-KB/04-api/modules/data-development-v2/APIs/listfactoryjobs-6-2-21.md)（`GET /v2/{project_id}/factory/jobs`，支持 `status` query 过滤）；签名 SDK [ApiGateway-python-sdk-2.0.7](../../huawei-sdk-test/ApiGateway-python-sdk-2.0.7/)（`apig_sdk.signer`，AK/SK HMAC-SHA256 签名）；签名文档 https://support.huaweicloud.com/devg-apisign/api-sign-sdk-python.html。
+
+### 13.3 v2 API 契约
+
+`GET https://dayu.<region>.myhuaweicloud.com/v2/{project_id}/factory/jobs`
+
+**Query 参数**（[listfactoryjobs-6-2-21.md:45-88](../knowledgebase/DataArts-Agent-Unified-KB/04-api/modules/data-development-v2/APIs/listfactoryjobs-6-2-21.md#L45-L88)）：
+
+| 参数 | 必选 | 类型 | 说明 | B2 用途 |
+|---|---|---|---|---|
+| `limit` | 否 | Integer | 每页条数 [1,1000]，默认 100 | 取 1000（最大化每页） |
+| `offset` | 否 | Integer | **页码**（非记录偏移），默认 0，步长 1 | 0,1,2,... 翻页 |
+| `job_type` | 否 | String | `REAL_TIME`/`BATCH`（默认） | `BATCH`（服务端过滤） |
+| `status` | 否 | String | 作业状态（SCHEDULING/STOPPED/PAUSED 等） | `SCHEDULING`（服务端过滤） |
+| `job_name` | 否 | String | 作业名 | 不用 |
+| `tags` | 否 | String | 作业标签 | 不用 |
+| `need_alarms` | 否 | Boolean | 是否返回告警配置 | 不用 |
+
+**Header**：`workspace=<workspace_id>`（必填）。
+
+**响应**：`{"total": <int>, "jobs": [{"name": ..., "job_type": ..., "status": ..., "last_instance_status": ..., "last_instance_end_time": ..., ...}]}`
+
+**关键**：
+- v2 有 `status` query 参数，可直接服务端过滤 `SCHEDULING`，无需客户端筛选。
+- `last_instance_status` 无 query 参数，须客户端筛选（响应字段条件存在，见 §13.1）。
+- `status` 是作业调度状态（非实例失败状态），`last_instance_status` 才是最近实例状态。
+
+### 13.4 实测数据（profile `mb`，workspace `4e60...5168`，2026-08-05）
+
+**B2 v2 REST 全量拉取 + 三重筛选**：
+
+| 指标 | 值 |
+|---|---|
+| v2 total（SCHEDULING BATCH） | 3637 |
+| 分页 | 4 页（1000+1000+1000+637），offset=0/1/2/3 |
+| B2 耗时 | 9.1s（4 次 REST 调用） |
+| `last_instance_status` 分布 | success: 3590, **fail: 41**, missing: 6 |
+| **B2 产出（fail jobname 清单）** | **41 个** |
+| 单次 RTT | ~2.7s（首页，含 TLS 握手） |
+
+**B3 `ListFactoryJobInstancesByName` 实测**（KooCLI，`--status=fail`，按 `plan_time` 过滤当天）：
+
+| 指标 | 值 |
+|---|---|
+| 单次 RTT | 122-408ms，平均 **194ms** |
+| 41 个 fail 作业总耗时 | **8.7s**（串行，含 Chinese-name 签名重试） |
+| 当天 fail 实例命中 | 23/41 作业有当天 fail 实例 |
+
+**B2→B3 全量预估对比**：
+
+| 策略 | B3 调用数 | 串行耗时 | 评估 |
+|---|---|---|---|
+| 全量 SCHEDULING（无预筛） | 3637 | **11.8 分钟** | ⚠️ 触发限流（实测 20 路并发 `APIGW.0301`，5 路仍有余波） |
+| **三重筛选（本方案）** | **41** | **8 秒** | ✅ 无限流风险，77× 压缩 |
+
+### 13.5 `call()` 签名草案
+
+对齐 B3 [job_instances.py:52](../huawei-cloud-bigdata-failed-job-inspection/scripts/api/dataarts/job_instances.py#L52) 签名风格。新增 REST 签名通道（非 KooCLI），复用 `common/fallback.py` 的 `api_fn` 占位：
+
+```python
+"""B2 DataArts 作业发现 — v2 ListFactoryJobs REST 签名。
+
+REST: GET https://dayu.<region>.myhuaweicloud.com/v2/{project_id}/factory/jobs
+      ?limit=1000&offset=<page_num>&job_type=BATCH&status=SCHEDULING
+      header: workspace=<ws_id>
+用 ApiGateway signer 做 AK/SK HMAC-SHA256 签名，绕过 KooCLI 分页限制。
+offset 是页码（非记录偏移），步长 1。
+
+三重筛选：job_type=BATCH（服务端）+ status=SCHEDULING（服务端）
+        + last_instance_status=fail（客户端，预筛压缩 B3 调用数）。
+返回 fail jobname 清单作为中间结果，不直接进入 B3。
+"""
+from __future__ import annotations
+import requests
+from typing import Any
+from common.credentials import Credentials
+from common.config import Config
+from common.fallback import execute_with_fallback, ExecutionMeta
+from common.fields import value
+
+from common.apig_signer import Signer, HttpRequest
+
+OPERATION = "ListFactoryJobs"
+PAGE_SIZE = 1000
+TARGET_STATUS = "SCHEDULING"
+TARGET_LAST_INSTANCE_STATUS = "fail"
+
+
+def _rest_fn(config: Config, creds: Credentials, page_num: int) -> dict:
+    host = f"dayu.{config.region}.myhuaweicloud.com"
+    path = f"/v2/{config.project_id}/factory/jobs"
+    query = f"limit={PAGE_SIZE}&offset={page_num}&job_type=BATCH&status={TARGET_STATUS}"
+    url = f"https://{host}{path}?{query}"
+    headers = {"host": host, "workspace": config.workspace_id}
+
+    sig = Signer()
+    sig.Key = creds.ak
+    sig.Secret = creds.sk
+    r = HttpRequest("GET", url, headers, "")
+    sig.Sign(r)
+    resp = requests.request("GET", url, headers=r.headers, data="", timeout=30)
+    if resp.status_code != 200:
+        raise RuntimeError(f"v2 ListFactoryJobs HTTP {resp.status_code}: {resp.text[:200]}")
+    return resp.json()
+
+
+def _extract_jobs(raw: Any) -> tuple[list[dict], int]:
+    data = raw if isinstance(raw, dict) else {}
+    jobs = data.get("jobs") or []
+    if not isinstance(jobs, list):
+        jobs = [jobs] if jobs else []
+    total = value(data, "total", default=len(jobs))
+    try:
+        total = int(total)
+    except (TypeError, ValueError):
+        total = len(jobs)
+    return jobs, total
+
+
+def call(
+    config: Config,
+    executor: str,
+    creds: Credentials,
+    execution: list[ExecutionMeta],
+    available_channels: set[str] | None = None,
+) -> tuple[list[str], ExecutionMeta, bool]:
+    """B2: 全量分页拉取 SCHEDULING BATCH 作业，客户端筛选 last_instance_status=fail。
+
+    返回 (fail_job_names, meta, truncated)。
+    - 服务端过滤：job_type=BATCH + status=SCHEDULING。
+    - 客户端过滤：last_instance_status == "fail"（字段缺失视为非 fail，跳过）。
+    - offset 是页码，步长 1，循环直到累计 >= total 或某页返回 0。
+    - 需要 creds 持有真实 AK/SK（env 来源）；profile 来源的掩码不可用。
+    - truncated=True 表示未拿全量（B2 失败或分页中断）。
+    """
+    fail_names: list[str] = []
+    page = 0
+    truncated = False
+    last_meta = ExecutionMeta(operation=OPERATION, incomplete=True)
+
+    while True:
+        payload, meta = execute_with_fallback(
+            f"{OPERATION}:page={page}", executor, creds,
+            api_fn=lambda: _rest_fn(config, creds, page),
+            available_channels=available_channels,
+        )
+        execution.append(meta)
+        last_meta = meta
+        if not payload:
+            break
+        jobs, total = _extract_jobs(payload)
+        for j in jobs:
+            name = value(j, "name", default="")
+            lis = value(j, "last_instance_status", default="")
+            if name and str(lis) == TARGET_LAST_INSTANCE_STATUS:
+                fail_names.append(str(name))
+        if not jobs or len(fail_names) >= total:
+            break
+        page += 1
+
+    if last_meta.incomplete and not fail_names:
+        return [], last_meta, False
+    truncated = last_meta.incomplete
+    return fail_names, last_meta, truncated
+```
+
+### 13.6 C1 编排接入点
+
+`inspectors/dataarts.py` 第 76 行 `job_names = config.dataarts_job_names` 改为：
+
+```python
+job_names = config.dataarts_job_names
+if not job_names and overview.get("fail", 0) > 0:
+    # 无作业名但有失败实例：走 B2 三重筛选发现 fail jobname 清单
+    job_names = _prompt_b2_then_b3(config, creds, cred_source, execution, available_channels)
+    if not job_names:
+        incomplete_sources.append(f"dataarts:{config.workspace_id}:fail_without_job_names")
+        return {"anomalies": anomalies, "incomplete_sources": incomplete_sources, "overview": overview}
+```
+
+`_prompt_b2_then_b3()` 逻辑：
+
+```python
+def _prompt_b2_then_b3(config, creds, cred_source, execution, available_channels):
+    """无作业名时走 B2 三重筛选产出 fail jobname 清单，提示是否进入 B3。
+
+    AK/SK 需求：B2 走 v2 REST 签名通道，需要真实 AK/SK（env 来源）。
+    KooCLI profile 的掩码不可用于 HMAC-SHA256 签名，仅 KooCLI profile 时 B2 不可用。
+    这道关卡由三层检查联合表达：
+      1. creds is not None 且 cred_source == "env" → 有真实 AK/SK。
+      2. available_channels 含 "api" → REST 通道未被凭证门关闭。
+      3. executor in ("auto", "api") → 用户未显式锁定非 api 通道。
+
+    1. 检查是否有真实 AK/SK（B2 REST 签名需要）。
+    2. 调 B2.call() 拿 fail jobname 清单（中间结果）。
+    3. 打印清单 + 预估 B3 耗时（0.194s/作业）。
+    4. 交互式确认是否进入 B3；非交互式默认跳过（I01_YES=1 强制启用）。
+    5. 用户确认 → 返回 fail jobname 清单；用户拒绝 → 返回 []。
+    """
+    import sys, os
+
+    # B2 REST 签名需要真实 AK/SK：creds 非空且来源是 env（非 profile/missing）
+    has_real_aksk = creds is not None and cred_source == "env"
+    # REST 通道可用性：available_channels 含 "api" 且 executor 允许 api
+    api_available = "api" in (available_channels or set()) and config.executor in ("auto", "api")
+    if not has_real_aksk or not api_available:
+        print(
+            "检测到失败实例但未提供作业名。"
+            "可通过 B2 自动发现 fail 作业（v2 ListFactoryJobs REST 签名），"
+            "但需要真实 AK/SK 环境变量（KooCLI profile 的掩码不可用于 REST 签名）。",
+            file=sys.stderr,
+        )
+        print(
+            "请配置环境变量后重新运行：\n"
+            "  export HUAWEICLOUD_SDK_AK=\"<your-ak>\"\n"
+            "  export HUAWEICLOUD_SDK_SK=\"<your-sk>\"\n"
+            "  python3 scripts/inspect_failed_jobs.py --config <config.json>",
+            file=sys.stderr,
+        )
+        return []
+
+    from api.dataarts import list_jobs as B2
+    fail_names, b2_meta, b2_truncated = B2.call(
+        config, config.executor, creds, execution,
+        available_channels=available_channels,
+    )
+    if b2_meta.incomplete:
+        return []
+    if not fail_names:
+        print("B2 未发现 last_instance_status=fail 的 SCHEDULING 批处理作业。", file=sys.stderr)
+        return []
+
+    # 打印 fail jobname 清单（中间结果）+ 预估 B3 耗时
+    print(f"B2 发现 {len(fail_names)} 个 fail 作业（last_instance_status=fail）：", file=sys.stderr)
+    for n in fail_names:
+        print(f"  - {n}", file=sys.stderr)
+    est_b3 = len(fail_names) * 0.194
+    print(f"预估 B3 耗时：{est_b3:.1f}s（{len(fail_names)} 作业 × 0.194s/作业）", file=sys.stderr)
+
+    # 交互式确认是否进入 B3
+    if not sys.stdin.isatty() or os.environ.get("I01_YES"):
+        if os.environ.get("I01_YES") != "1":
+            print("非交互式环境，跳过 B3。设置 I01_YES=1 以启用。", file=sys.stderr)
+            return []
+    else:
+        answer = input("是否对这些作业查询失败实例（B3）？[y/N] ")
+        if answer.lower() not in ("y", "yes"):
+            return []
+
+    return fail_names[:config.max_jobs]
+```
+
+接入后 `dataarts_job_names` 变为可选：用户提供则直接用（跳过 B2），不提供且 fail>0 则走 B2 三重筛选产出 fail 清单 → 提示 → B3。`config.py` 无需改动（`dataarts_job_names` 已允许空）。
+
+**AK/SK 需求的三层关卡**（B2 进入条件，三层同时成立才调 B2）：
+
+| 关卡 | 检查 | env 完整 | 仅 KooCLI profile | 都没有 |
+|---|---|---|---|---|
+| 1 真实 AK/SK | `creds is not None and cred_source == "env"` | ✅ | ❌（creds=None） | ❌（creds=None） |
+| 2 REST 通道可用 | `"api" in available_channels` | ✅（channels 含 api） | ❌（channels={"koocli"}） | ❌（channels=∅，exit 2 已拦截） |
+| 3 executor 允许 | `config.executor in ("auto","api")` | 取决于配置 | 取决于配置 | — |
+
+任一关卡不满足 → 打印环境变量配置提示 + `return []` → 标 `fail_without_job_names`（exit 3），**不调 B2、不调 B3**。
+
+**交互式/非交互式兼容**：
+- 交互式（stdin 是 tty）：B2 产出清单 → 打印 + 预估耗时 → 等待 `y/N` 确认进入 B3。
+- 非交互式（stdin 非 tty，如 CI/脚本管道）：默认跳过 B3，标 `fail_without_job_names`（exit 3）。设 `I01_YES=1` 强制启用。
+- AK/SK 不可用（仅 KooCLI profile 或无凭证）：打印环境变量配置提示，返回空（exit 3）。
+
+### 13.7 输出契约影响
+
+- `execution` 段新增 B2 分页调用记录 `{"operation": "ListFactoryJobs:page=0", "channel": "api", ...}`（每页一条）。
+- `coverage.incomplete_sources` 新增 `dataarts:<ws>:jobs_discovery_failed` / `jobs_discovery_truncated` 标记。
+- `anomalies`/`summary`/`diagnosis_routes` 不变——B2 只产 fail jobname 清单（中间结果），不产 anomaly。
+- 退出码不变：B2 失败标 incomplete（exit 3），不 raise；B2 成功但无 fail 作业 → fail==0 短路（exit 0）。
+
+### 13.8 测试要点
+
+mock `requests.request` 返回 `{"jobs": [{"name": "job-a", "status": "SCHEDULING", "last_instance_status": "fail"}, ...], "total": N}`，断言：
+1. `dataarts_job_names` 为空时触发 B2 调用，`job_names` 仅含 `last_instance_status=fail` 的作业。
+2. `dataarts_job_names` 非空时跳过 B2，直接用配置值。
+3. 分页循环：offset=0/1/2/...，步长 1，直到累计 >= total。
+4. `last_instance_status` 缺失或非 `fail` 的作业被过滤掉。
+5. B2 响应 `total > 已取` 且分页中断 → `truncated=True`，标 `jobs_discovery_truncated`。
+6. B2 REST 失败 → `meta.incomplete=True`，标 `jobs_discovery_failed`，不 raise。
+7. 签名头 `Authorization`/`X-Sdk-Date` 正确生成，`workspace` header 拼入。
+
+### 13.9 边界与风险
+
+- **R0 保持**：v2 `ListFactoryJobs` 是 GET 只读，不破坏 R0。
+- **通道**：B2 走 REST 签名通道（`api`），非 KooCLI。需要 `creds` 持有真实 AK/SK（env 来源）；KooCLI profile 来源的掩码不可用于签名。`available_channels` 需含 `"api"`，否则 `execute_with_fallback` 抛 `CredentialConfigError`（exit 2）。
+- **签名 SDK 依赖**：需将 `apig_sdk/`（ApiGateway-python-sdk-2.0.7）复制到 `scripts/common/apig_signer/` 或 vendor 路径，并添加 `requests` 依赖。签名代码见 [huawei-sdk-test/ApiGateway-python-sdk-2.0.7/apig_sdk/signer.py](../../huawei-sdk-test/ApiGateway-python-sdk-2.0.7/apig_sdk/signer.py)。
+- **endpoint**：`https://dayu.<region>.myhuaweicloud.com`，由 region 决定。实测 `cn-east-3` 可用。
+- **workspace header 必填**：不传报 `DLF.20913`（误导性"免费版不可用"），带 workspace 后正常。
+- **offset 是页码**：步长 1（非记录偏移量）。实测 limit=1000 时 4 页拿完 3637 条。
+- **`last_instance_status` 条件存在**：仅当作业有过至少一次实例时返回。字段缺失的作业不可能是 fail，安全跳过。
+- **限流警告**：**切勿对全量 SCHEDULING 作业（3600+）无预筛跑 B3**——实测 20 路并发触发 `APIGW.0301`（"Incorrect IAM authentication information: AK ... failed to reach the limit, forbidden"），5 路仍有余波。三重筛选将 B3 调用数压缩到 fail 子集（实测 41），串行 8 秒完成，无限流风险。
+
+### 13.10 探针脚本
+
+实测探针位于 [huawei-sdk-test/list_factory_jobs_rest_probe.py](../../huawei-sdk-test/list_factory_jobs_rest_probe.py)，覆盖：
+- U1：单页调用（offset=0, limit=1000, status=SCHEDULING）
+- U2：offset 分页语义确认（limit=2, offset=0/1/2 对比）
+- U3：全量分页拉取（offset 步长=1，直到累计 >= total）
+
+运行：`cd huawei-sdk-test && HUAWEICLOUD_SDK_AK=... HUAWEICLOUD_SDK_SK=... python3 list_factory_jobs_rest_probe.py`
+
