@@ -720,6 +720,46 @@ class TestC1DataArtsInspect(unittest.TestCase):
 
     @mock.patch("inspectors.dataarts.B1.call")
     @mock.patch("inspectors.dataarts.B2.call")
+    def test_b2_incomplete_emits_jobs_discovery_failed(self, mock_b2, mock_b1):
+        from inspectors.dataarts import inspect
+        from common.config import Config
+        from common.credentials import Credentials
+        mock_b1.return_value = ({"fail": 5, "success": 10}, mock.Mock(incomplete=False))
+        mock_b2.return_value = ([], mock.Mock(incomplete=True), False)
+        creds = Credentials(ak="AK", sk="SK", source="env")
+        config = Config(
+            region="cn-east-3", project_id="p", workspace_id="ws",
+            start_ms=1785081600000, end_ms=1785168000000,
+        )
+        result = inspect(config, "auto", creds, [],
+                         available_channels={"koocli", "sdk", "api"},
+                         cred_source="env")
+        self.assertIn("dataarts:ws:jobs_discovery_failed", result["incomplete_sources"])
+        self.assertNotIn("dataarts:ws:fail_without_job_names", result["incomplete_sources"])
+
+    @mock.patch("inspectors.dataarts.B1.call")
+    @mock.patch("inspectors.dataarts.B2.call")
+    @mock.patch("inspectors.dataarts.B3.call")
+    def test_b2_truncated_emits_jobs_discovery_truncated(self, mock_b3, mock_b2, mock_b1):
+        from inspectors.dataarts import inspect
+        from common.config import Config
+        from common.credentials import Credentials
+        mock_b1.return_value = ({"fail": 5, "success": 10}, mock.Mock(incomplete=False))
+        mock_b2.return_value = (["job-a"], mock.Mock(incomplete=False), True)
+        mock_b3.return_value = ([], mock.Mock(incomplete=False), False)
+        creds = Credentials(ak="AK", sk="SK", source="env")
+        config = Config(
+            region="cn-east-3", project_id="p", workspace_id="ws",
+            start_ms=1785081600000, end_ms=1785168000000,
+        )
+        with mock.patch.dict(os.environ, {"I01_YES": "1"}):
+            result = inspect(config, "auto", creds, [],
+                             available_channels={"koocli", "sdk", "api"},
+                             cred_source="env")
+        self.assertIn("dataarts:ws:jobs_discovery_truncated", result["incomplete_sources"])
+
+    @mock.patch("inspectors.dataarts.B1.call")
+    @mock.patch("inspectors.dataarts.B2.call")
     def test_b2_skipped_when_profile_only(self, mock_b2, mock_b1):
         from inspectors.dataarts import inspect
         from common.config import Config

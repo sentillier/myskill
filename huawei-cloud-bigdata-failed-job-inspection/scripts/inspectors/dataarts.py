@@ -55,6 +55,7 @@ def _prompt_b2_then_b3(
     cred_source: str,
     execution: list[ExecutionMeta],
     available_channels: set[str] | None,
+    incomplete_sources: list[str],
 ) -> list[str]:
     """无作业名时走 B2 三重筛选产出 fail jobname 清单，提示是否进入 B3。
 
@@ -88,6 +89,7 @@ def _prompt_b2_then_b3(
         available_channels=available_channels,
     )
     if b2_meta.incomplete:
+        incomplete_sources.append(f"dataarts:{config.workspace_id}:jobs_discovery_failed")
         return []
     if not fail_names:
         print("B2 未发现 last_instance_status=fail 的 SCHEDULING 批处理作业。", file=sys.stderr)
@@ -108,6 +110,8 @@ def _prompt_b2_then_b3(
         if answer.lower() not in ("y", "yes"):
             return []
 
+    if b2_truncated:
+        incomplete_sources.append(f"dataarts:{config.workspace_id}:jobs_discovery_truncated")
     return fail_names[:config.max_jobs]
 
 
@@ -145,8 +149,12 @@ def inspect(
     # 3. 有失败实例：取作业名（用户提供或 B2 发现）
     job_names = config.dataarts_job_names
     if not job_names and overview.get("fail", 0) > 0:
-        job_names = _prompt_b2_then_b3(config, creds, cred_source, execution, available_channels)
-        if not job_names:
+        job_names = _prompt_b2_then_b3(
+            config, creds, cred_source, execution, available_channels, incomplete_sources,
+        )
+        if not job_names and not any(
+            s.endswith("jobs_discovery_failed") for s in incomplete_sources
+        ):
             incomplete_sources.append(f"dataarts:{config.workspace_id}:fail_without_job_names")
             return {"anomalies": anomalies, "incomplete_sources": incomplete_sources, "overview": overview}
 
