@@ -39,9 +39,11 @@ def plan_document(config: Config) -> dict[str, Any]:
         },
         "steps": [
             "credential gate (skipped in plan mode)",
+            "user confirms OBS AK/SK with hcloud obs config -interactive",
+            "OBS configuration and region gate (skipped in plan mode)",
             "DGC.ShowJobInstance (GET)",
             "locate status=fail node",
-            "OBS.ShowObject (read-only object download; depends on node.logPath)",
+            "hcloud OBS cat (read-only object stream and capability check)",
             "DataArtsStudio.ListJobInputOutputTables (GET; requires job_id)",
             "classify root cause and engine boundary",
             "assemble read-only evidence and R1 recommendations",
@@ -108,7 +110,7 @@ def build_report(
             })
     if log_evidence:
         evidence.append({
-            "source": "OBS.ShowObject",
+            "source": "hcloud OBS cat",
             "key": "log_excerpt",
             "value": log_excerpt,
             "node_name": redact(node_name, credentials),
@@ -164,4 +166,3 @@ def build_report(
     }
     assert tuple(report) == TOP_LEVEL_KEYS
     return report
-

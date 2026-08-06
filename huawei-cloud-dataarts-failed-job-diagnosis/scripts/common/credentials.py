@@ -47,7 +47,8 @@ def profile_exists(profile: str) -> bool:
     try:
         result = subprocess.run(
             ["hcloud", "configure", "show", f"--cli-profile={profile}", "--cli-output=json"],
-            capture_output=True, text=True, timeout=10, check=False,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=10, check=False,
         )
         if result.returncode:
             return False
@@ -60,11 +61,13 @@ def profile_exists(profile: str) -> bool:
 def resolve_credentials(
     profile: str | None = None, env: Mapping[str, str] | None = None
 ) -> tuple[Credentials | None, str, set[str]]:
+    if profile:
+        if profile_exists(profile):
+            return None, f"profile:{profile}", {"koocli"}
+        return None, f"profile:{profile}", set()
     credentials = load_credentials(env)
     if credentials:
         return credentials, "env", {"koocli"}
-    if profile and profile_exists(profile):
-        return None, f"profile:{profile}", {"koocli"}
     return None, "missing", set()
 
 
@@ -86,4 +89,3 @@ def redact(value: object, credentials: Credentials | None = None, limit: int = 2
             text = text.replace(secret, "****")
     text = _SENSITIVE_ASSIGNMENT.sub(r"\1\2****", text)
     return text if len(text) <= limit else text[:limit] + "...[truncated]"
-

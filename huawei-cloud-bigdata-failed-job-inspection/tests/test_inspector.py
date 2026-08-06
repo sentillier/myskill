@@ -11,7 +11,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import patch, Mock
+import unittest.mock as mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
@@ -92,6 +93,32 @@ class TestProfileCredentials(unittest.TestCase):
         import subprocess
         mock_run.side_effect = subprocess.TimeoutExpired(cmd="hcloud", timeout=10)
         self.assertFalse(profile_exists("slow"))
+
+
+class TestKoocliProfileName(unittest.TestCase):
+    @mock.patch("common.koocli.subprocess.run")
+    def test_run_koocli_with_profile_name_when_creds_none(self, mock_run):
+        from common.koocli import run_koocli
+        mock_run.return_value = mock.Mock(returncode=0, stdout="{}", stderr="")
+        run_koocli(["DataArtsStudio", "ListFactoryTaskOverview"], creds=None,
+                   region="cn-east-3", profile_name="mb")
+        cmd = mock_run.call_args[0][0]
+        self.assertIn("--cli-profile=mb", cmd)
+
+    @mock.patch("common.koocli.subprocess.run")
+    def test_run_koocli_no_profile_arg_when_both_none(self, mock_run):
+        from common.koocli import run_koocli
+        mock_run.return_value = mock.Mock(returncode=0, stdout="{}", stderr="")
+        run_koocli(["DataArtsStudio", "ListFactoryTaskOverview"], creds=None,
+                   region="cn-east-3", profile_name=None)
+        cmd = mock_run.call_args[0][0]
+        self.assertFalse(any(a.startswith("--cli-profile") for a in cmd))
+
+    def test_hcloud_environment_no_injection_when_creds_none(self):
+        from common.koocli import hcloud_environment
+        env = hcloud_environment(None)
+        self.assertNotIn("HUAWEICLOUD_SDK_AK", env)
+        self.assertNotIn("HUAWEICLOUD_SDK_SK", env)
 
 
 class TestResolveCredentials(unittest.TestCase):
@@ -431,6 +458,124 @@ class TestB3JobInstances(unittest.TestCase):
         self.assertIn("--job_name=job-a", args)
 
 
+class TestB2ListJobs(unittest.TestCase):
+    """B2 ListFactoryJobs REST 签名 — spec §13.8 测试要点。"""
+
+    def _make_config(self):
+        from common.config import Config
+        return Config(
+            region="cn-east-3",
+            project_id="05e33617900026082f65c0190852ceef",
+            workspace_id="4e6044a9f5fd420aaf2d5ea92b705168",
+            start_ms=1785081600000,
+            end_ms=1785168000000,
+        )
+
+    def _make_creds(self):
+        from common.credentials import Credentials
+        return Credentials(ak="TESTAK1234", sk="TESTSK5678", source="env")
+
+    @mock.patch("api.dataarts.list_jobs.requests")
+    def test_b2_filters_last_instance_status_fail(self, mock_req):
+        from api.dataarts import list_jobs as B2
+        mock_resp = mock.Mock(status_code=200)
+        mock_resp.json.return_value = {
+            "total": 3,
+            "jobs": [
+                {"name": "job-fail-1", "status": "SCHEDULING", "last_instance_status": "fail"},
+                {"name": "job-ok-1", "status": "SCHEDULING", "last_instance_status": "success"},
+                {"name": "job-fail-2", "status": "SCHEDULING", "last_instance_status": "fail"},
+            ],
+        }
+        mock_req.request.return_value = mock_resp
+        config = self._make_config()
+        creds = self._make_creds()
+        execution = []
+        names, meta, truncated = B2.call(config, "api", creds, execution,
+                                          available_channels={"api"})
+        self.assertEqual(sorted(names), ["job-fail-1", "job-fail-2"])
+        self.assertFalse(truncated)
+
+    @mock.patch("api.dataarts.list_jobs.requests")
+    def test_b2_pagination_offset_step_one(self, mock_req):
+        from api.dataarts import list_jobs as B2
+        page0 = mock.Mock(status_code=200)
+        page0.json.return_value = {"total": 2, "jobs": [{"name": "a", "last_instance_status": "fail"}]}
+        page1 = mock.Mock(status_code=200)
+        page1.json.return_value = {"total": 2, "jobs": [{"name": "b", "last_instance_status": "fail"}]}
+        mock_req.request.side_effect = [page0, page1]
+        config = self._make_config()
+        creds = self._make_creds()
+        execution = []
+        names, meta, truncated = B2.call(config, "api", creds, execution,
+                                          available_channels={"api"})
+        self.assertEqual(sorted(names), ["a", "b"])
+        self.assertEqual(mock_req.request.call_count, 2)
+
+    @mock.patch("api.dataarts.list_jobs.requests")
+    def test_b2_missing_last_instance_status_skipped(self, mock_req):
+        from api.dataarts import list_jobs as B2
+        mock_resp = mock.Mock(status_code=200)
+        mock_resp.json.return_value = {
+            "total": 2,
+            "jobs": [
+                {"name": "job-no-status", "status": "SCHEDULING"},
+                {"name": "job-fail", "status": "SCHEDULING", "last_instance_status": "fail"},
+            ],
+        }
+        mock_req.request.return_value = mock_resp
+        config = self._make_config()
+        creds = self._make_creds()
+        execution = []
+        names, meta, truncated = B2.call(config, "api", creds, execution,
+                                          available_channels={"api"})
+        self.assertEqual(names, ["job-fail"])
+
+    @mock.patch("api.dataarts.list_jobs.requests")
+    def test_b2_truncated_on_incomplete(self, mock_req):
+        from api.dataarts import list_jobs as B2
+        mock_resp = mock.Mock(status_code=500)
+        mock_resp.text = "Internal Server Error"
+        mock_req.request.return_value = mock_resp
+        config = self._make_config()
+        creds = self._make_creds()
+        execution = []
+        names, meta, truncated = B2.call(config, "api", creds, execution,
+                                          available_channels={"api"})
+        self.assertTrue(meta.incomplete)
+        self.assertEqual(names, [])
+
+    @mock.patch("api.dataarts.list_jobs.requests")
+    def test_b2_signer_headers_set(self, mock_req):
+        from api.dataarts import list_jobs as B2
+        mock_resp = mock.Mock(status_code=200)
+        mock_resp.json.return_value = {"total": 0, "jobs": []}
+        mock_req.request.return_value = mock_resp
+        config = self._make_config()
+        creds = self._make_creds()
+        execution = []
+        B2.call(config, "api", creds, execution, available_channels={"api"})
+        call_kwargs = mock_req.request.call_args
+        headers = call_kwargs.kwargs.get("headers") or {}
+        self.assertIn("Authorization", headers)
+        self.assertIn("X-Sdk-Date", headers)
+        self.assertIn("workspace", headers)
+
+    @mock.patch("api.dataarts.list_jobs.requests")
+    def test_b2_empty_total_returns_empty(self, mock_req):
+        from api.dataarts import list_jobs as B2
+        mock_resp = mock.Mock(status_code=200)
+        mock_resp.json.return_value = {"total": 0, "jobs": []}
+        mock_req.request.return_value = mock_resp
+        config = self._make_config()
+        creds = self._make_creds()
+        execution = []
+        names, meta, truncated = B2.call(config, "api", creds, execution,
+                                          available_channels={"api"})
+        self.assertEqual(names, [])
+        self.assertFalse(truncated)
+
+
 class TestC1DataArtsInspect(unittest.TestCase):
     @patch("api.dataarts.job_instances.run_koocli")
     @patch("api.dataarts.task_overview.run_koocli")
@@ -511,6 +656,123 @@ class TestC1DataArtsInspect(unittest.TestCase):
                    "severity","start_time_ms","start_time_asia_shanghai",
                    "end_time_ms","end_time_asia_shanghai","duration_ms","diagnosis_route"}
         self.assertEqual(set(result["anomalies"][0].keys()), allowed)
+
+    @mock.patch("inspectors.dataarts.B1.call")
+    @mock.patch("inspectors.dataarts.B3.call")
+    def test_record_id_not_plan_time_fallback(self, mock_b3, mock_b1):
+        from inspectors.dataarts import inspect
+        from common.config import Config
+        mock_b1.return_value = ({"fail": 1, "success": 0}, mock.Mock(incomplete=False))
+        mock_b3.return_value = (
+            [{"plan_time": 1785081600000, "start_time": 1785081600000, "end_time": 1785081700000}],
+            mock.Mock(incomplete=False),
+            False,
+        )
+        config = Config(
+            region="cn-east-3", project_id="p", workspace_id="ws",
+            dataarts_job_names=["job-a"], start_ms=1785081600000, end_ms=1785168000000,
+        )
+        result = inspect(config, "koocli", mock.Mock(), [],
+                         available_channels={"koocli"})
+        anomalies = result["anomalies"]
+        self.assertEqual(len(anomalies), 1)
+        self.assertEqual(anomalies[0]["record_id"], "")
+
+    @mock.patch("inspectors.dataarts.B1.call")
+    @mock.patch("inspectors.dataarts.B2.call")
+    @mock.patch("inspectors.dataarts.B3.call")
+    def test_no_job_names_fail_positive_triggers_b2(self, mock_b3, mock_b2, mock_b1):
+        from inspectors.dataarts import inspect
+        from common.config import Config
+        from common.credentials import Credentials
+        mock_b1.return_value = ({"fail": 5, "success": 10}, mock.Mock(incomplete=False))
+        mock_b2.return_value = (["job-x", "job-y"], mock.Mock(incomplete=False), False)
+        mock_b3.return_value = ([], mock.Mock(incomplete=False), False)
+        creds = Credentials(ak="AK", sk="SK", source="env")
+        config = Config(
+            region="cn-east-3", project_id="p", workspace_id="ws",
+            start_ms=1785081600000, end_ms=1785168000000,
+        )
+        with mock.patch.dict(os.environ, {"I01_YES": "1"}):
+            result = inspect(config, "auto", creds, [],
+                             available_channels={"koocli", "sdk", "api"},
+                             cred_source="env")
+        self.assertTrue(mock_b2.called)
+        self.assertEqual(result["incomplete_sources"], [])
+
+    @mock.patch("inspectors.dataarts.B1.call")
+    @mock.patch("inspectors.dataarts.B2.call")
+    def test_b2_returns_empty_marks_incomplete(self, mock_b2, mock_b1):
+        from inspectors.dataarts import inspect
+        from common.config import Config
+        from common.credentials import Credentials
+        mock_b1.return_value = ({"fail": 5, "success": 10}, mock.Mock(incomplete=False))
+        mock_b2.return_value = ([], mock.Mock(incomplete=False), False)
+        creds = Credentials(ak="AK", sk="SK", source="env")
+        config = Config(
+            region="cn-east-3", project_id="p", workspace_id="ws",
+            start_ms=1785081600000, end_ms=1785168000000,
+        )
+        result = inspect(config, "auto", creds, [],
+                         available_channels={"koocli", "sdk", "api"},
+                         cred_source="env")
+        self.assertIn("dataarts:ws:fail_without_job_names", result["incomplete_sources"])
+
+    @mock.patch("inspectors.dataarts.B1.call")
+    @mock.patch("inspectors.dataarts.B2.call")
+    def test_b2_incomplete_emits_jobs_discovery_failed(self, mock_b2, mock_b1):
+        from inspectors.dataarts import inspect
+        from common.config import Config
+        from common.credentials import Credentials
+        mock_b1.return_value = ({"fail": 5, "success": 10}, mock.Mock(incomplete=False))
+        mock_b2.return_value = ([], mock.Mock(incomplete=True), False)
+        creds = Credentials(ak="AK", sk="SK", source="env")
+        config = Config(
+            region="cn-east-3", project_id="p", workspace_id="ws",
+            start_ms=1785081600000, end_ms=1785168000000,
+        )
+        result = inspect(config, "auto", creds, [],
+                         available_channels={"koocli", "sdk", "api"},
+                         cred_source="env")
+        self.assertIn("dataarts:ws:jobs_discovery_failed", result["incomplete_sources"])
+        self.assertNotIn("dataarts:ws:fail_without_job_names", result["incomplete_sources"])
+
+    @mock.patch("inspectors.dataarts.B1.call")
+    @mock.patch("inspectors.dataarts.B2.call")
+    @mock.patch("inspectors.dataarts.B3.call")
+    def test_b2_truncated_emits_jobs_discovery_truncated(self, mock_b3, mock_b2, mock_b1):
+        from inspectors.dataarts import inspect
+        from common.config import Config
+        from common.credentials import Credentials
+        mock_b1.return_value = ({"fail": 5, "success": 10}, mock.Mock(incomplete=False))
+        mock_b2.return_value = (["job-a"], mock.Mock(incomplete=False), True)
+        mock_b3.return_value = ([], mock.Mock(incomplete=False), False)
+        creds = Credentials(ak="AK", sk="SK", source="env")
+        config = Config(
+            region="cn-east-3", project_id="p", workspace_id="ws",
+            start_ms=1785081600000, end_ms=1785168000000,
+        )
+        with mock.patch.dict(os.environ, {"I01_YES": "1"}):
+            result = inspect(config, "auto", creds, [],
+                             available_channels={"koocli", "sdk", "api"},
+                             cred_source="env")
+        self.assertIn("dataarts:ws:jobs_discovery_truncated", result["incomplete_sources"])
+
+    @mock.patch("inspectors.dataarts.B1.call")
+    @mock.patch("inspectors.dataarts.B2.call")
+    def test_b2_skipped_when_profile_only(self, mock_b2, mock_b1):
+        from inspectors.dataarts import inspect
+        from common.config import Config
+        mock_b1.return_value = ({"fail": 5, "success": 10}, mock.Mock(incomplete=False))
+        config = Config(
+            region="cn-east-3", project_id="p", workspace_id="ws",
+            start_ms=1785081600000, end_ms=1785168000000,
+        )
+        result = inspect(config, "auto", None, [],
+                         available_channels={"koocli"},
+                         cred_source="profile:mb")
+        self.assertFalse(mock_b2.called)
+        self.assertIn("dataarts:ws:fail_without_job_names", result["incomplete_sources"])
 
 
 if __name__ == "__main__":

@@ -57,6 +57,7 @@
       "domain": "data-development",
       "source_section": "2.1 作业与脚本",
       "operation_refs": [
+        "ListFactoryJobs",
         "ListFactoryScripts",
         "ShowFactoryFullText",
         "UpdateFactoryJobName",

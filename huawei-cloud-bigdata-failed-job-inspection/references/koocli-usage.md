@@ -143,10 +143,25 @@ hcloud DataArtsStudio ListFactoryJobInstancesByName --workspace=<id> --job_name=
 若不想配置 profile，也可设置环境变量：
 
 ```bash
+# macOS / Linux
 export HUAWEICLOUD_SDK_AK=你的AK
 export HUAWEICLOUD_SDK_SK=你的SK
 # 临时凭证时额外设置：
 export HUAWEICLOUD_SDK_SECURITY_TOKEN=你的Token
+```
+
+```cmd
+:: Windows CMD
+set HUAWEICLOUD_SDK_AK=你的AK
+set HUAWEICLOUD_SDK_SK=你的SK
+set HUAWEICLOUD_SDK_SECURITY_TOKEN=你的Token
+```
+
+```powershell
+# Windows PowerShell
+$env:HUAWEICLOUD_SDK_AK = "你的AK"
+$env:HUAWEICLOUD_SDK_SK = "你的SK"
+$env:HUAWEICLOUD_SDK_SECURITY_TOKEN = "你的Token"
 ```
 
 本 Skill 兼容 5 对变量名（见 [凭证配置](credential-configuration.md)），第一对完整者胜出。环境变量与 profile 二选一即可；若同时存在，`--profile` 指定时 profile 优先。

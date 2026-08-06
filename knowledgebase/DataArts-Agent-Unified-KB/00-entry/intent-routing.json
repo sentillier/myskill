@@ -39,6 +39,7 @@
       "domain": "data-development",
       "card": "02-capability/data-development.1-作业与脚本.md",
       "operations": [
+        "ListFactoryJobs",
         "ListFactoryScripts",
         "ShowFactoryFullText",
         "UpdateFactoryJobName",

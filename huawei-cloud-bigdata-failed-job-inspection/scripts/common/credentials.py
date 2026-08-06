@@ -88,7 +88,8 @@ def profile_exists(profile: str = DEFAULT_PROFILE) -> bool:
     try:
         proc = subprocess.run(
             ["hcloud", "configure", "show", f"--cli-profile={profile}", "--cli-output=json"],
-            capture_output=True, text=True, timeout=PROFILE_TIMEOUT, check=False,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=PROFILE_TIMEOUT, check=False,
         )
     except (subprocess.TimeoutExpired, FileNotFoundError):
         return False

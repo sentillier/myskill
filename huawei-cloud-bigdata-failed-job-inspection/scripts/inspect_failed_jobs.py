@@ -79,6 +79,8 @@ def main(argv: list[str] | None = None) -> int:
             result = inspect_dataarts(
                 config, config.executor, creds, execution,
                 available_channels=channels,
+                cred_source=cred_source,
+                profile_name=args.profile,
             )
             anomalies.extend(result.get("anomalies", []))
             incomplete_sources.extend(result.get("incomplete_sources", []))

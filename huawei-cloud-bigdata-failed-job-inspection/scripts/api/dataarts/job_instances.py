@@ -22,6 +22,7 @@ INSTANCE_LIMIT = 1000
 def _koocli_fn(
     config: Config, creds: Credentials,
     job_name: str, status: str, min_plan_time: int, max_plan_time: int, limit: int,
+    profile_name: str | None = None,
 ) -> Any:
     args = [
         SERVICE, OPERATION,
@@ -32,7 +33,7 @@ def _koocli_fn(
         f"--max_plan_time={max_plan_time}",
         f"--limit={limit}",
     ]
-    return run_koocli(args, creds, region=config.region)
+    return run_koocli(args, creds, region=config.region, profile_name=profile_name)
 
 
 def _extract_instances(raw: Any) -> tuple[list[dict], int]:
@@ -60,6 +61,7 @@ def call(
     max_plan_time: int | None = None,
     limit: int = INSTANCE_LIMIT,
     available_channels: set[str] | None = None,
+    profile_name: str | None = None,
 ) -> tuple[list[dict], ExecutionMeta, bool]:
     """B3: 取指定作业指定状态的实例。
 
@@ -70,7 +72,7 @@ def call(
     ept = max_plan_time if max_plan_time is not None else config.end_ms
     payload, meta = execute_with_fallback(
         f"{OPERATION}:{job_name}:{status}", executor, creds,
-        koocli_fn=lambda: _koocli_fn(config, creds, job_name, status, spt, ept, limit),
+        koocli_fn=lambda: _koocli_fn(config, creds, job_name, status, spt, ept, limit, profile_name),
         available_channels=available_channels,
     )
     execution.append(meta)

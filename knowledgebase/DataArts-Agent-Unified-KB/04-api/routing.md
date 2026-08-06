@@ -2,6 +2,12 @@
 
 > 本文件为导航增强，不替代接口原文。Agent 应先查 `catalog.json`，再按需读取单个 API 文件。
 
+## KooCLI / Huawei SDK 不支持 Operation
+
+- REST API 事实文件存在，但当前 KooCLI 或 Huawei SDK 找不到对应 Operation 时，不要把“客户端不支持”误判为“服务端接口不存在”。
+- 转到 [AK/SK 自签名 REST API 兜底](rest-api-aksk-fallback.md)，从接口事实文件提取 Method、URI、Query、Headers 和 Body，并在每次发送前重新签名。
+- 示例：KooCLI/Huawei SDK 不支持 `ListFactoryJobs` 时，读取 [6.2.21 查询作业列表](modules/data-development-v2/APIs/listfactoryjobs-6-2-21.md)，再使用通用签名脚本构造请求。
+
 ## 作业运行与故障排查
 
 - [4.1.9 查询集群实例信息 - ShowInstanceDetail](modules/data-integration/APIs/showinstancedetail-4-1-9.md)
@@ -44,6 +50,7 @@
 - [6.2.18 查询作业表引用详情 - ListTaskTableReferenceDetail](modules/data-development-v2/APIs/listtasktablereferencedetail-6-2-18.md)
 - [6.2.19 查询作业的输入输出表 - ListJobInputOutputTables](modules/data-development-v2/APIs/listjobinputoutputtables-6-2-19.md)
 - [6.2.20 查询表的作业引用数 - ListTaskTableReferenceCount](modules/data-development-v2/APIs/listtasktablereferencecount-6-2-20.md)
+- [6.2.21 查询作业列表 - ListFactoryJobs](modules/data-development-v2/APIs/listfactoryjobs-6-2-21.md)（客户端无 Operation 时转 AK/SK 自签名 REST）
 
 ## 数据连接与集成
 

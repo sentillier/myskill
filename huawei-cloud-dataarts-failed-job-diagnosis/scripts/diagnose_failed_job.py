@@ -11,9 +11,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from api.dataarts import input_output_tables as B10
 from api.dataarts import job_instance_detail as B8
-from api.obs import show_object as B11
+from api.obs import cat_object as B11
 from common.config import Config, load_config
 from common.credentials import Credentials, redact, resolve_credentials
+from common.obs_config import (
+    ObsConfigError,
+    ensure_obs_configuration,
+    interactive_config_command,
+    remediation_command,
+)
 from diagnosis import (
     classify_root_cause,
     engine_boundary,
@@ -23,6 +29,15 @@ from diagnosis import (
     recommended_actions,
 )
 from report import build_report, plan_document
+
+
+class ObsReadBlocked(RuntimeError):
+    """OBS authentication, authorization, or endpoint failure (exit 2)."""
+
+    def __init__(self, kind: str, detail: str):
+        self.kind = kind
+        self.detail = detail
+        super().__init__(detail)
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -39,7 +54,10 @@ def diagnose(
     config: Config,
     credentials: Credentials | None,
     profile: str | None,
+    *,
+    redaction_credentials: Credentials | None = None,
 ) -> tuple[dict[str, Any], bool]:
+    report_credentials = redaction_credentials or credentials
     limitations = [
         "LTS log not retrieved",
         "cross-service routing to D-04/D-06 not implemented",
@@ -70,12 +88,31 @@ def diagnose(
         if not log_path:
             limitations.append("failed node has no logPath")
         else:
-            raw_log, log_run = B11.call(config, log_path, credentials, profile)
+            raw_log, log_run = B11.call(log_path, report_credentials)
             log_run_ok = log_run.ok and bool(raw_log)
             if not log_run_ok:
-                limitations.append(
-                    f"OBS.ShowObject failed: {log_run.error or 'empty log body'}"
-                )
+                detail = log_run.error or "empty log body"
+                if log_run.error_kind in {
+                    B11.AUTHENTICATION,
+                    B11.ACCESS_DENIED,
+                    B11.ENDPOINT,
+                }:
+                    raise ObsReadBlocked(log_run.error_kind, detail)
+                if log_run.error_kind == B11.OBJECT_NOT_FOUND:
+                    safe_path = redact(log_path, report_credentials, limit=500)
+                    limitations.append(
+                        f"OBS log object not found for logPath: {safe_path}"
+                    )
+                elif log_run.error_kind == B11.NETWORK:
+                    limitations.append(
+                        "hcloud OBS cat network error: "
+                        f"{detail}; check DNS/network connectivity; "
+                        f"verify AK/SK with `{interactive_config_command()}`"
+                    )
+                elif log_run.error_kind == B11.EMPTY_BODY:
+                    limitations.append("hcloud OBS cat returned an empty log body")
+                else:
+                    limitations.append(f"hcloud OBS cat failed: {detail}")
 
     tables, truncated, table_run = B10.call(config, credentials, profile)
     table_ok = table_run.ok and not truncated
@@ -91,7 +128,7 @@ def diagnose(
     node_type = node.get("type", "") if node else ""
     boundary = engine_boundary(node_type)
     category = classify_root_cause(node_type, raw_log)
-    excerpt = log_excerpt(raw_log, credentials) if raw_log else ""
+    excerpt = log_excerpt(raw_log, report_credentials) if raw_log else ""
     if log_run_ok and category == "unknown":
         limitations.append("root cause remained unknown after conservative classification")
 
@@ -119,7 +156,7 @@ def diagnose(
         log_evidence=log_run_ok,
         table_evidence=table_run.ok,
         limitations=limitations,
-        credentials=credentials,
+        credentials=report_credentials,
     )
     return report, complete
 
@@ -146,10 +183,50 @@ def main(argv: list[str] | None = None) -> int:
 
     credentials, _source, channels = resolve_credentials(args.profile)
     if "koocli" not in channels:
-        print("ERROR: credentials not found (env AK/SK or --profile)", file=sys.stderr)
+        if args.profile:
+            print(
+                f"ERROR: KooCLI profile is unavailable: {args.profile}",
+                file=sys.stderr,
+            )
+        else:
+            print("ERROR: credentials not found (env AK/SK or --profile)", file=sys.stderr)
         return 2
 
-    report, complete = diagnose(config, credentials, args.profile)
+    try:
+        report_credentials = ensure_obs_configuration(
+            config.region, credentials, args.profile
+        )
+    except ObsConfigError as exc:
+        print(f"ERROR: {redact(exc, credentials)}", file=sys.stderr)
+        print("Check the OBS endpoint/region and retry:", file=sys.stderr)
+        print(f"  {remediation_command(config.region)}", file=sys.stderr)
+        print("Verify OBS AK/SK interactively:", file=sys.stderr)
+        print(f"  {interactive_config_command()}", file=sys.stderr)
+        return 2
+
+    try:
+        report, complete = diagnose(
+            config,
+            credentials,
+            args.profile,
+            redaction_credentials=report_credentials,
+        )
+    except ObsReadBlocked as exc:
+        if exc.kind == B11.ENDPOINT:
+            print(
+                f"ERROR: hcloud OBS cat endpoint/region error: {exc.detail}",
+                file=sys.stderr,
+            )
+        else:
+            print(
+                f"ERROR: hcloud OBS cat authentication or access denied: {exc.detail}",
+                file=sys.stderr,
+            )
+        print("Configure OBS and retry:", file=sys.stderr)
+        print(f"  {remediation_command(config.region)}", file=sys.stderr)
+        print("Verify OBS AK/SK interactively:", file=sys.stderr)
+        print(f"  {interactive_config_command()}", file=sys.stderr)
+        return 2
     _emit(report, args.output)
     return 0 if complete else 3
 
