@@ -45,7 +45,8 @@ def run_koocli(
     started = time.monotonic()
     try:
         result = subprocess.run(
-            command, capture_output=True, text=True, timeout=timeout,
+            command, capture_output=True, text=True, encoding="utf-8",
+            errors="replace", timeout=timeout,
             env=_environment(credentials), check=False,
         )
         duration = int((time.monotonic() - started) * 1000)

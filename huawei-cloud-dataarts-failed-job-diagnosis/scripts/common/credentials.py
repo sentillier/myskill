@@ -47,7 +47,8 @@ def profile_exists(profile: str) -> bool:
     try:
         result = subprocess.run(
             ["hcloud", "configure", "show", f"--cli-profile={profile}", "--cli-output=json"],
-            capture_output=True, text=True, timeout=10, check=False,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=10, check=False,
         )
         if result.returncode:
             return False

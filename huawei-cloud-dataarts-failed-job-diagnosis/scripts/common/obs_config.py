@@ -10,7 +10,6 @@ from typing import Any
 from common.credentials import Credentials
 
 PROFILE_TIMEOUT = 10
-GREP_TIMEOUT = 10
 OBS_CONFIG_PATH = Path.home() / ".obsutilconfig"
 
 _REGION_FIELDS = ("region", "cli-region", "regionId", "region_id")
@@ -19,11 +18,6 @@ _OBS_ENDPOINT_LINE = re.compile(
     r"^\s*endpoint\s*=\s*(?:https?://)?"
     r"obs\.([a-z0-9-]+)\.myhuaweicloud\.com/?\s*$",
     re.IGNORECASE,
-)
-_GREP_ENDPOINT_PATTERN = (
-    r"^[[:space:]]*endpoint[[:space:]]*=[[:space:]]*"
-    r"(https?://)?obs\.[a-z0-9-]+\.myhuaweicloud\.com/?"
-    r"[[:space:]]*$"
 )
 
 
@@ -70,6 +64,8 @@ def _profile_region(profile: str) -> str:
             ],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=PROFILE_TIMEOUT,
             check=False,
         )
@@ -90,26 +86,24 @@ def _profile_region(profile: str) -> str:
     return region.lower()
 
 
-def _grep_line(path: Path, pattern: str, field: str) -> str:
-    try:
-        result = subprocess.run(
-            ["grep", "-E", "-i", "-m", "1", pattern, str(path)],
-            capture_output=True,
-            text=True,
-            timeout=GREP_TIMEOUT,
-            check=False,
-        )
-    except (subprocess.TimeoutExpired, OSError) as exc:
-        raise ObsConfigError((field,)) from exc
-    if result.returncode:
-        raise ObsConfigError((field,))
-    return result.stdout.strip()
+def _find_endpoint_line(path: Path) -> str:
+    """Return the first ``endpoint=`` line of ``path`` (stripped), or ''.
+
+    Reads the file with UTF-8 and ``replace`` error handling so a malformed
+    byte never crashes the gate. Uses Python-native line iteration instead of
+    shelling out to ``grep``, which is unavailable on Windows.
+    """
+    with path.open("r", encoding="utf-8", errors="replace") as stream:
+        for line in stream:
+            if line.lstrip().lower().startswith("endpoint"):
+                return line.rstrip("\r\n")
+    return ""
 
 
 def _obs_region(path: Path) -> str:
     if not path.is_file():
         raise ObsConfigError(("OBS config",))
-    endpoint_line = _grep_line(path, _GREP_ENDPOINT_PATTERN, "region")
+    endpoint_line = _find_endpoint_line(path)
 
     endpoint_match = _OBS_ENDPOINT_LINE.fullmatch(endpoint_line)
     if not endpoint_match:

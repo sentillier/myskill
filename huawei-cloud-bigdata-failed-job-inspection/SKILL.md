@@ -31,6 +31,19 @@ description: >-
 - 目标服务 IAM 只读权限：DataArts workspace 只读角色 / MRS `mrs:cluster:listJobs` / CDM `CDM ReadOnlyAccess`。
 - `workspace_id`（DataArts）必须由用户提供，不得从 `ListWorkspaces` 推导。
 
+## Platform Support
+
+本 Skill 支持 macOS 与 Windows。Python 代码跨平台，不依赖 `grep`/`shell=True` 等 Unix 专属能力。以下为两个平台的命令差异，执行前请按所在平台适配：
+
+| 项 | macOS / Linux | Windows |
+|---|---|---|
+| Python 解释器 | `python3` | `python`（`python3` 通常不存在） |
+| 环境变量 | `export HUAWEICLOUD_SDK_AK=...` | CMD: `set HUAWEICLOUD_SDK_AK=...`；PowerShell: `$env:HUAWEICLOUD_SDK_AK="..."` |
+| 多行命令续接 | `\` | CMD: `^`；PowerShell: `` ` ``（反引号） |
+| KooCLI 未安装报错 | `hcloud: command not found` | `'hcloud' is not recognized as an internal or external command` |
+
+KooCLI（`hcloud`）需各自平台安装 7.2.12+ 并加入 PATH。Windows 上 `subprocess.run(["hcloud", ...])` 会自动解析 `hcloud.exe`，无需加后缀。
+
 ## Execution Method / Tool Selection
 
 每操作独立按 `KooCLI → Python SDK → 签名 REST API` 顺序尝试，单通道异常不影响其他通道。选中通道在整个分页周期内保持一致。`--plan` 模式不调云。

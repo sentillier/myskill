@@ -21,6 +21,20 @@ hcloud obs config -interactive
 - 要求用户直接提供 `workspace_id`、`job_name` 和 `instance_id`；不得推导 workspace。
 - 可选提供 `job_id`。当前 `ListJobInputOutputTables` 契约要求作业 ID；缺失时将表证据标为不完整。
 
+## Platform Support
+
+本 Skill 支持 macOS 与 Windows。Python 代码跨平台，不依赖 `grep`/`shell=True` 等 Unix 专属能力；OBS 配置文件以 Python 原生读取，不 shell out 到 `grep`。以下为两个平台的命令与路径差异，执行前请按所在平台适配：
+
+| 项 | macOS / Linux | Windows |
+|---|---|---|
+| Python 解释器 | `python3` | `python`（`python3` 通常不存在） |
+| 环境变量 | `export HUAWEICLOUD_SDK_AK=...` | CMD: `set HUAWEICLOUD_SDK_AK=...`；PowerShell: `$env:HUAWEICLOUD_SDK_AK="..."` |
+| 多行命令续接 | `\` | CMD: `^`；PowerShell: `` ` ``（反引号） |
+| OBS 配置文件路径 | `~/.obsutilconfig` | `%USERPROFILE%\.obsutilconfig`（即 `C:\Users\<用户>\.obsutilconfig`） |
+| KooCLI 未安装报错 | `hcloud: command not found` | `'hcloud' is not recognized as an internal or external command` |
+
+KooCLI（`hcloud`）需各自平台安装 7.2.12+ 并加入 PATH。Windows 上 `subprocess.run(["hcloud", ...])` 会自动解析 `hcloud.exe`，无需加后缀。所有子进程调用均显式 `encoding="utf-8"`，不受 Windows 中文 locale（GBK/cp936）影响。
+
 ## Run
 
 先用 plan 模式核对只读执行链：

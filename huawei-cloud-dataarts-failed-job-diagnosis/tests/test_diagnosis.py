@@ -23,7 +23,7 @@ from common.execution import Execution
 from common.koocli import run_koocli
 from common.obs_config import (
     ObsConfigError,
-    _grep_line,
+    _find_endpoint_line,
     _profile_region,
     ensure_obs_configuration,
     interactive_config_command,
@@ -277,36 +277,23 @@ class TestObsConfiguration(unittest.TestCase):
                     path=Path(directory) / "missing",
                 )
 
-    @patch("common.obs_config.subprocess.run")
-    def test_grep_uses_argument_array_without_shell(self, run):
-        run.return_value = subprocess.CompletedProcess(
-            args=[],
-            returncode=0,
-            stdout="endpoint=obs.cn-east-3.myhuaweicloud.com\n",
-            stderr="",
-        )
-        result = _grep_line(
-            Path("/tmp/example-obs-config"),
-            "^anchored$",
-            "region",
-        )
-        self.assertEqual(
-            result,
-            "endpoint=obs.cn-east-3.myhuaweicloud.com",
-        )
-        self.assertEqual(
-            run.call_args.args[0],
-            [
-                "grep",
-                "-E",
-                "-i",
-                "-m",
-                "1",
-                "^anchored$",
-                "/tmp/example-obs-config",
-            ],
-        )
-        self.assertNotIn("shell", run.call_args.kwargs)
+    def test_find_endpoint_line_reads_file_without_shell(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / ".obsutilconfig"
+            path.write_text(
+                "ak=encrypted\n"
+                "endpoint=obs.cn-east-3.myhuaweicloud.com\n"
+                "sk=also-encrypted\n",
+                encoding="utf-8",
+            )
+            result = _find_endpoint_line(path)
+        self.assertEqual(result, "endpoint=obs.cn-east-3.myhuaweicloud.com")
+
+    def test_find_endpoint_line_returns_empty_when_missing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / ".obsutilconfig"
+            path.write_text("ak=encrypted\nsk=also-encrypted\n", encoding="utf-8")
+            self.assertEqual(_find_endpoint_line(path), "")
 
     def test_obs_ak_value_is_not_read_or_compared(self):
         with tempfile.TemporaryDirectory() as directory:
