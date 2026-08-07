@@ -14,7 +14,7 @@ hcloud --version
 
 ### 1.1 ⚠️ 首要配置：开启中文区满血能力（必做）
 
-安装后**第一件事**是设置 `--cli-lang=cn`，否则 KooCLI 处于残缺状态，大量关键 Operation 不可用：
+本 Skill 在每次非 plan 执行开始时直接设置 `--cli-lang=cn`，否则 KooCLI 处于残缺状态，大量关键 Operation 不可用：
 
 ```bash
 hcloud configure set --cli-lang=cn
@@ -29,14 +29,7 @@ hcloud configure set --cli-lang=cn
 
 本 Skill 的接口研究矩阵、API 调用骨架均以 `--cli-lang=cn` 满血版为基准。未设置时调用会报 `不支持的operation`，导致巡检直接失败。
 
-**验证已生效**：
-
-```bash
-hcloud configure show --cli-output=json
-# 返回 JSON 中 "language": "cn" 即已生效
-```
-
-> 注意：`--cli-lang=cn` 是全局配置，与 profile 无关，设一次全局生效。若曾用旧版 KooCLI 未设此项，升级后须补设。
+> 注意：`--cli-lang=cn` 是全局配置，与 profile 无关，且设置命令幂等。本 Skill 不读取旧值，也不在设置后调用 `hcloud configure show` 检查语言，以避免额外耗时。`--plan` 模式不执行该配置。
 
 ## 2. 配置凭证（profile 方式）
 
@@ -171,7 +164,11 @@ $env:HUAWEICLOUD_SDK_SECURITY_TOKEN = "你的Token"
 | 问题 | 排查 |
 |---|---|
 | `hcloud: command not found` | KooCLI 未安装或未加入 PATH。 |
-| `不支持的operation` / `Operation ... is not supported` | **首选排查 `--cli-lang=cn` 未设**：`hcloud configure show` 看 `language` 字段，非 `cn` 则执行 `hcloud configure set --cli-lang=cn` 后重试。此项缺失会使 DataArts/DGC 大量 Operation 不可用（见 §1.1）。 |
+| `不支持的operation` / `Operation ... is not supported` | 直接重新执行 `hcloud configure set --cli-lang=cn` 后重试，不先读取或检查当前语言。此项缺失会使 DataArts/DGC 大量 Operation 不可用（见 §1.1）。 |
 | `exit 1` + `profile not found` | profile 名拼错或未配置，用 `hcloud configure list` 确认。 |
 | 403 / Unauthorized | AK/SK 无效或 IAM 权限不足，确认 profile 的 AK/SK 与目标服务只读权限。 |
 | region 不存在 | Region ID 拼错，见 §3 常见 Region ID。 |
+
+## 8. 禁止业务 API 预检
+
+凭证检测通过后默认 `hcloud` 可用，直接执行 Skill 所需的真实业务接口。禁止调用 `DataArtsStudio.ListWorkspaces` 或其他云业务接口检查 hcloud 安装、可用性、凭证、网络、权限或连通性；实际业务调用失败时按 coverage/incomplete 机制处理。

@@ -145,6 +145,31 @@ class TestCredentials(unittest.TestCase):
 
 class TestKooCLI(unittest.TestCase):
     @patch("common.koocli.subprocess.run")
+    def test_configure_language_sets_cn_without_readback(self, mocked):
+        from common.koocli import configure_cli_language
+        mocked.return_value = subprocess.CompletedProcess(
+            args=[], returncode=0, stdout="", stderr=""
+        )
+
+        configure_cli_language()
+
+        self.assertEqual(
+            mocked.call_args.args[0],
+            ["hcloud", "configure", "set", "--cli-lang=cn"],
+        )
+        self.assertNotIn("show", mocked.call_args.args[0])
+
+    @patch("common.koocli.subprocess.run")
+    def test_configure_language_failure_is_fatal(self, mocked):
+        from common.koocli import configure_cli_language
+        mocked.return_value = subprocess.CompletedProcess(
+            args=[], returncode=1, stdout="", stderr="configuration failed"
+        )
+
+        with self.assertRaisesRegex(RuntimeError, "configuration failed"):
+            configure_cli_language()
+
+    @patch("common.koocli.subprocess.run")
     def test_profile_and_workspace_are_passed(self, mocked):
         mocked.return_value = subprocess.CompletedProcess(
             args=[], returncode=0, stdout='{"status":"fail"}', stderr=""
@@ -604,6 +629,13 @@ class TestOrchestration(unittest.TestCase):
 
 
 class TestCLI(unittest.TestCase):
+    def setUp(self):
+        self.configure_language_patcher = patch(
+            "diagnose_failed_job.configure_cli_language"
+        )
+        self.configure_language = self.configure_language_patcher.start()
+        self.addCleanup(self.configure_language_patcher.stop)
+
     def _write_config(self, directory: str) -> Path:
         path = Path(directory) / "input.json"
         path.write_text(json.dumps({
@@ -628,6 +660,7 @@ class TestCLI(unittest.TestCase):
         ))
         resolve.assert_not_called()
         ensure_obs.assert_not_called()
+        self.configure_language.assert_not_called()
 
     @patch("diagnose_failed_job.ensure_obs_configuration")
     @patch("diagnose_failed_job.resolve_credentials", return_value=(None, "missing", set()))
@@ -636,6 +669,7 @@ class TestCLI(unittest.TestCase):
             path = self._write_config(directory)
             code = main(["--config", str(path)])
         self.assertEqual(code, 2)
+        self.configure_language.assert_called_once_with()
         ensure_obs.assert_not_called()
 
     def test_invalid_config_exit_2(self):

@@ -14,6 +14,31 @@ from typing import Any
 from .credentials import Credentials, redact
 
 DEFAULT_TIMEOUT = 60
+CONFIG_TIMEOUT = 10
+
+
+def configure_cli_language(timeout: int = CONFIG_TIMEOUT) -> None:
+    """无条件将 KooCLI 全局语言设为 cn，不做读取或设置后确认。"""
+    command = ["hcloud", "configure", "set", "--cli-lang=cn"]
+    try:
+        proc = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            check=False,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
+        raise RuntimeError(
+            f"KooCLI language configuration failed: {redact(str(exc))}"
+        ) from exc
+    if proc.returncode != 0:
+        raise RuntimeError(
+            "KooCLI language configuration failed: "
+            f"{redact(proc.stderr or proc.stdout)}"
+        )
 
 
 def hcloud_environment(creds: Credentials | None, extra: dict[str, str] | None = None) -> dict[str, str]:

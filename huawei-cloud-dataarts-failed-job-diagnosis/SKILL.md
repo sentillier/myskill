@@ -9,7 +9,7 @@ description: Diagnose one failed Huawei Cloud DataArts Studio batch-job instance
 
 ## Preconditions
 
-- 要求 KooCLI 7.2.12+，并设置 `hcloud configure set --cli-lang=cn`。
+- 要求 KooCLI 7.2.12+ 并加入 PATH。每次非 `--plan` 执行直接运行一次 `hcloud configure set --cli-lang=cn`；该配置全局生效且命令幂等，禁止读取旧值或在设置后检查 `language`。
 - 要求环境 AK/SK 或通过 `--profile` 指定的 KooCLI profile。
 - 要求默认 `~/.obsutilconfig` 存在且可读；输入、显式 KooCLI profile（如有）与 OBS endpoint 的 region 必须一致。
 - OBS AK/SK 是加密密文，不读取、不解密、不比较。检查 `hcloud OBS` 配置时必须先提示用户运行以下命令，自行确认 AK/SK：
@@ -60,19 +60,23 @@ python3 scripts/diagnose_failed_job.py \
 ## Workflow
 
 1. 校验配置，不从配置读取凭证。
-2. 在非 plan 模式执行凭证门。
-3. 在任何云调用前检查默认 `~/.obsutilconfig`，并比较输入、显式 profile（如有）与 OBS endpoint 的 region；不检查 AK/SK。
-4. 调用 `DGC ShowJobInstance` 读取实例和节点。
-5. 仅选择 `status=fail` 的节点；无失败节点时标记证据不完整。
-6. 校验失败节点 `logPath` 是 bucket/object 均非空的 `obs://` URI，然后以参数数组执行 `hcloud OBS cat <logPath>`；不限制对象后缀。成功则解析日志；认证失败、拒绝访问、对象不存在、endpoint/region、网络和空正文按 D-01 SPEC 分类处理。
-7. 在有 `job_id` 时读取输入输出表；首页超过 100 条时标记 truncated。
-8. 结合节点类型与日志信号进行保守分类；证据不足时使用 `unknown`。
-9. 按节点类型映射 `DLI`、`DWS`、`MRS`、`CDM` 或 `DataArtsStudio`，只标边界，不跨服务路由。
-10. 输出固定 D-01 JSON 契约；所有 evidence 值先脱敏、日志摘录截断。
+2. `--plan` 模式直接输出计划，不修改本地 KooCLI 配置、不检测凭证、不调用云。
+3. 非 plan 模式直接设置全局 `--cli-lang=cn`，不读取旧值、不做设置后确认。
+4. 执行凭证门；通过后默认 `hcloud` 可用，不调用任何云业务接口进行可用性探测。
+5. 在任何云调用前检查默认 `~/.obsutilconfig`，并比较输入、显式 profile（如有）与 OBS endpoint 的 region；不检查 AK/SK。
+6. 调用 `DGC ShowJobInstance` 读取实例和节点。
+7. 仅选择 `status=fail` 的节点；无失败节点时标记证据不完整。
+8. 校验失败节点 `logPath` 是 bucket/object 均非空的 `obs://` URI，然后以参数数组执行 `hcloud OBS cat <logPath>`；不限制对象后缀。成功则解析日志；认证失败、拒绝访问、对象不存在、endpoint/region、网络和空正文按 D-01 SPEC 分类处理。
+9. 在有 `job_id` 时读取输入输出表；首页超过 100 条时标记 truncated。
+10. 结合节点类型与日志信号进行保守分类；证据不足时使用 `unknown`。
+11. 按节点类型映射 `DLI`、`DWS`、`MRS`、`CDM` 或 `DataArtsStudio`，只标边界，不跨服务路由。
+12. 输出固定 D-01 JSON 契约；所有 evidence 值先脱敏、日志摘录截断。
 
 ## Safety and Integrity
 
 - 只允许 GET 和 `hcloud OBS cat` 对象读取。禁止调用名称含 Create、Update、Delete、Start、Stop、Retry、Restore、Run、Cancel、Import、Export 的操作。
+- `hcloud configure set --cli-lang=cn` 是唯一允许自动执行的本地 KooCLI 配置写入；禁止使用 `hcloud configure show` 检查语言。
+- 禁止调用 `DataArtsStudio.ListWorkspaces` 或任何其他云业务接口检查 hcloud 安装、可用性、凭证、网络、权限或连通性。凭证门通过后直接执行 `DGC.ShowJobInstance`；`ListWorkspaces` 任何目的均不得调用。
 - `hcloud OBS config` 只作为用户修复提示，本技能不得自动执行。
 - 使用无 shell 的 `grep -E -i -m 1` 参数数组只读取 OBS endpoint region；不得读取或输出 AK/SK 行或完整配置。
 - `write_actions_executed` 必须恒为 `[]`。

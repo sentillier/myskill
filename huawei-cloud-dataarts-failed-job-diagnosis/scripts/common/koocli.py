@@ -14,6 +14,31 @@ _FORBIDDEN = (
     "create", "update", "delete", "start", "stop", "retry", "restore",
     "run", "cancel", "import", "export",
 )
+CONFIG_TIMEOUT = 10
+
+
+def configure_cli_language(timeout: int = CONFIG_TIMEOUT) -> None:
+    """Set the global KooCLI language to cn without reading it back."""
+    command = ["hcloud", "configure", "set", "--cli-lang=cn"]
+    try:
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            check=False,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
+        raise RuntimeError(
+            f"KooCLI language configuration failed: {redact(exc)}"
+        ) from exc
+    if result.returncode:
+        raise RuntimeError(
+            "KooCLI language configuration failed: "
+            f"{redact(result.stderr or result.stdout)}"
+        )
 
 
 def _environment(credentials: Credentials | None) -> dict[str, str]:

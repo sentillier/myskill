@@ -23,8 +23,8 @@ description: >-
 
 ## Prerequisites
 
-- KooCLI 7.2.12+ 已安装并可用 `hcloud`（安装与配置见 [KooCLI 使用说明](references/koocli-usage.md)）。
-- ⚠️ **KooCLI 满血配置（必做）**：`hcloud configure set --cli-lang=cn`。未设置时 KooCLI 处于残缺状态——DataArtsStudio 缺 56 个 Operation、DGC 仅暴露 6 个 Connection 操作（Job/Script/Resource 全部不可用），本 Skill 依赖的只读 Operation 会报 `不支持的operation`。设置后用 `hcloud configure show --cli-output=json` 确认 `"language": "cn"`。
+- KooCLI 7.2.12+ 已安装并加入 PATH（安装与配置见 [KooCLI 使用说明](references/koocli-usage.md)）。
+- **KooCLI 中文能力配置**：每次非 `--plan` 执行均直接运行一次 `hcloud configure set --cli-lang=cn`。该配置全局生效且命令幂等；禁止读取旧值或在设置后调用 `hcloud configure show` 检查 `language`。
 - 凭证（二选一）：
   - **环境变量**：`HUAWEICLOUD_SDK_AK` + `HUAWEICLOUD_SDK_SK`（或 `HW_ACCESS_KEY`/`SECRET_KEY` 等任一对）
   - **KooCLI profile**：`hcloud configure set --cli-profile=<name> --cli-mode=AKSK --cli-region=<region> --cli-access-key=<AK> --cli-secret-key=<SK>` 配好后用 `--profile <name>` 调用
@@ -48,11 +48,19 @@ KooCLI（`hcloud`）需各自平台安装 7.2.12+ 并加入 PATH。Windows 上 `
 
 每操作独立按 `KooCLI → Python SDK → 签名 REST API` 顺序尝试，单通道异常不影响其他通道。选中通道在整个分页周期内保持一致。`--plan` 模式不调云。
 
+## KooCLI Preflight Policy
+
+1. `--plan` 模式不修改本地 KooCLI 配置，也不执行凭证检测或云调用。
+2. 非 plan 模式直接执行 `hcloud configure set --cli-lang=cn`，不读取旧值、不做设置后确认。该本地幂等配置是 R0 云上只读边界之外唯一允许自动执行的 KooCLI 配置写入。
+3. 只执行凭证检测：环境 AK/SK 检查完整凭证对；显式 `--profile` 时允许 `hcloud configure show --cli-profile=...` 检查 profile 是否存在。
+4. 凭证检测通过后即认为 `hcloud` 可用，直接进入真实业务调用。
+5. 禁止调用 `DataArtsStudio.ListWorkspaces` 或任何其他云业务接口检查 hcloud 安装、可用性、凭证、网络、权限或连通性。`ListWorkspaces` 不属于本 Skill 的执行链，任何目的均不得调用。
+
 ## Workflow
 
-1. **凭证门**：`check_credentials.py`，缺失即 exit 2 并提示上述两种配证方式。
-2. **参数确认**：region、project_id、workspace_id、cluster_ids、时间窗口、长运行阈值、结果上限。
-3. **配置 JSON**：不含凭证，仅含巡检范围与阈值。
+1. **参数与配置**：确认 region、project_id、workspace_id、cluster_ids、时间窗口、长运行阈值、结果上限；配置 JSON 不含凭证。
+2. **语言配置**：非 plan 模式直接设置全局 `--cli-lang=cn`，不检查。
+3. **凭证门**：`check_credentials.py`，缺失即 exit 2 并提示上述两种配证方式；通过后不做 hcloud 可用性探测。
 4. **执行**：按服务串行巡检（DataArts → MRS → CDM），每操作独立 fallback。
 5. **覆盖校验**：`coverage.complete` 为 false 时不得声称全域结果。
 6. **摘要**：总量、服务/状态分布、Top 异常、首末时间、执行器、诊断路由。

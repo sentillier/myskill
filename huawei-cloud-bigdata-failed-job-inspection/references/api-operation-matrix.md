@@ -1,7 +1,7 @@
 # API 接口研究矩阵
 
 > 每项在实现前必须执行 `hcloud <Service> <Operation> --help` 复核。
-> ⚠️ 本矩阵以 `hcloud configure set --cli-lang=cn` 满血版为基准（DataArtsStudio 386 ops / DGC 31 ops）。未设 `--cli-lang=cn` 时 Operation 清单残缺，"✅ 支持" 的项可能报 `不支持的operation`。复核前先确认 `hcloud configure show` 的 `language=cn`。
+> ⚠️ 本矩阵以 `hcloud configure set --cli-lang=cn` 满血版为基准（DataArtsStudio 386 ops / DGC 31 ops）。未设 `--cli-lang=cn` 时 Operation 清单残缺，"✅ 支持" 的项可能报 `不支持的operation`。复核前直接执行该幂等设置命令，不读取或检查当前语言。
 
 | 能力 | 操作性质 | KooCLI 7.2.12 | Python SDK 方法 | 已核验 REST Path | IAM | 结论 |
 |---|---|---|---|---|---|---|
@@ -24,4 +24,4 @@
 
 ## Workspace ID 约束
 
-KooCLI 7.2.12 无法可靠列出用户工作空间。`workspace_id` 必须由用户提供，不得从 `ListWorkspaces` 推导。
+KooCLI 7.2.12 无法可靠列出用户工作空间。`workspace_id` 必须由用户提供。`ListWorkspaces` 不得用于 workspace 推导，也不得用于 hcloud 安装、可用性、凭证、网络、权限或连通性预检。

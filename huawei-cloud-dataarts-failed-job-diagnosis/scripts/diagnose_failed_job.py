@@ -14,6 +14,7 @@ from api.dataarts import job_instance_detail as B8
 from api.obs import cat_object as B11
 from common.config import Config, load_config
 from common.credentials import Credentials, redact, resolve_credentials
+from common.koocli import configure_cli_language
 from common.obs_config import (
     ObsConfigError,
     ensure_obs_configuration,
@@ -180,6 +181,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.plan:
         _emit(plan_document(config), args.output)
         return 0
+
+    try:
+        configure_cli_language()
+    except RuntimeError as exc:
+        print(f"ERROR: {redact(exc)}", file=sys.stderr)
+        return 2
 
     credentials, _source, channels = resolve_credentials(args.profile)
     if "koocli" not in channels:

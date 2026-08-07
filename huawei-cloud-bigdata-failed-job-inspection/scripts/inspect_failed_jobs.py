@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common.credentials import resolve_credentials, CredentialConfigError
 from common.config import load_config
 from common.fallback import ExecutionMeta
+from common.koocli import configure_cli_language
 from report import build_report, plan_document
 
 
@@ -56,6 +57,12 @@ def main(argv: list[str] | None = None) -> int:
         report = plan_document(config, _requested_sources(config))
         _emit(report, args.output)
         return 0
+
+    try:
+        configure_cli_language()
+    except RuntimeError as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        return 2
 
     creds, cred_source, channels = resolve_credentials(profile=args.profile)
     if not channels:

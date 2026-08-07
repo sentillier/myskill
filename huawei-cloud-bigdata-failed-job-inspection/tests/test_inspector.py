@@ -26,6 +26,7 @@ from common.fields import value
 from normalize import anomaly, _iso, _duration, SEVERITY
 from report import build_report, plan_document
 from api.dataarts import task_overview, job_instances
+from inspect_failed_jobs import main as inspection_main
 from inspectors.dataarts import inspect as inspect_dataarts
 
 
@@ -97,6 +98,30 @@ class TestProfileCredentials(unittest.TestCase):
 
 class TestKoocliProfileName(unittest.TestCase):
     @mock.patch("common.koocli.subprocess.run")
+    def test_configure_language_sets_cn_without_readback(self, mock_run):
+        from common.koocli import configure_cli_language
+        mock_run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
+
+        configure_cli_language()
+
+        mock_run.assert_called_once()
+        self.assertEqual(
+            mock_run.call_args.args[0],
+            ["hcloud", "configure", "set", "--cli-lang=cn"],
+        )
+        self.assertNotIn("show", mock_run.call_args.args[0])
+
+    @mock.patch("common.koocli.subprocess.run")
+    def test_configure_language_failure_is_fatal(self, mock_run):
+        from common.koocli import configure_cli_language
+        mock_run.return_value = mock.Mock(
+            returncode=1, stdout="", stderr="configuration failed"
+        )
+
+        with self.assertRaisesRegex(RuntimeError, "configuration failed"):
+            configure_cli_language()
+
+    @mock.patch("common.koocli.subprocess.run")
     def test_run_koocli_with_profile_name_when_creds_none(self, mock_run):
         from common.koocli import run_koocli
         mock_run.return_value = mock.Mock(returncode=0, stdout="{}", stderr="")
@@ -116,7 +141,8 @@ class TestKoocliProfileName(unittest.TestCase):
 
     def test_hcloud_environment_no_injection_when_creds_none(self):
         from common.koocli import hcloud_environment
-        env = hcloud_environment(None)
+        with mock.patch.dict(os.environ, {}, clear=True):
+            env = hcloud_environment(None)
         self.assertNotIn("HUAWEICLOUD_SDK_AK", env)
         self.assertNotIn("HUAWEICLOUD_SDK_SK", env)
 
@@ -773,6 +799,63 @@ class TestC1DataArtsInspect(unittest.TestCase):
                          cred_source="profile:mb")
         self.assertFalse(mock_b2.called)
         self.assertIn("dataarts:ws:fail_without_job_names", result["incomplete_sources"])
+
+
+class TestInspectionCLI(unittest.TestCase):
+    def _write_config(self, directory: str) -> Path:
+        path = Path(directory) / "input.json"
+        path.write_text(json.dumps({
+            "region": "cn-east-3",
+            "project_id": "p",
+            "workspace_id": "w",
+            "start_ms": 1000,
+            "end_ms": 2000,
+        }), encoding="utf-8")
+        return path
+
+    @patch("inspect_failed_jobs.resolve_credentials")
+    @patch("inspect_failed_jobs.configure_cli_language")
+    def test_plan_skips_language_configuration_and_credentials(
+        self, configure_language, resolve
+    ):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self._write_config(directory)
+            code = inspection_main(["--config", str(path), "--plan"])
+
+        self.assertEqual(code, 0)
+        configure_language.assert_not_called()
+        resolve.assert_not_called()
+
+    @patch(
+        "inspect_failed_jobs.resolve_credentials",
+        return_value=(None, "missing", set()),
+    )
+    @patch("inspect_failed_jobs.configure_cli_language")
+    def test_non_plan_sets_language_before_credential_result(
+        self, configure_language, resolve
+    ):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self._write_config(directory)
+            code = inspection_main(["--config", str(path)])
+
+        self.assertEqual(code, 2)
+        configure_language.assert_called_once_with()
+        resolve.assert_called_once_with(profile=None)
+
+    @patch("inspect_failed_jobs.resolve_credentials")
+    @patch(
+        "inspect_failed_jobs.configure_cli_language",
+        side_effect=RuntimeError("configuration failed"),
+    )
+    def test_language_configuration_failure_exits_before_credentials(
+        self, _configure_language, resolve
+    ):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self._write_config(directory)
+            code = inspection_main(["--config", str(path)])
+
+        self.assertEqual(code, 2)
+        resolve.assert_not_called()
 
 
 if __name__ == "__main__":
